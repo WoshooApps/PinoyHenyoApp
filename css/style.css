@@ -32,14 +32,25 @@ table{width:100%;border-collapse:collapse;text-align:left}td,th{padding:10px 4px
 .status{color:#83ffd9;text-align:center;font-size:14px}
 .hero{font-size:clamp(46px,10vw,85px);line-height:1.05;text-align:center;font-weight:950;overflow-wrap:anywhere}
 .play{max-width:none;height:100dvh;min-height:0;justify-content:space-between;overflow:hidden;padding:10px max(20px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(20px,env(safe-area-inset-left));gap:0}
-.play header{font-size:clamp(18px,6dvh,34px);font-weight:900}
+.play header{font-size:clamp(18px,6dvmin,34px);font-weight:900}
 .play strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 output{font-weight:900;font-variant-numeric:tabular-nums;color:var(--gold);font-size:1.3em}
 .strip{overflow:hidden;width:100%;text-align:center;white-space:nowrap}
-.strip span{display:inline-block;font:950 31dvh/1.25 system-ui;letter-spacing:-.035em;white-space:pre}
+.strip span{display:inline-block;font:950 31dvmin/1.25 system-ui;letter-spacing:-.035em;white-space:pre}
 .play footer{display:grid;grid-template-columns:1fr 2fr 1fr;align-items:center;gap:14px}
-.play footer button{padding:9px;font-size:clamp(16px,5dvh,25px)}
+.play footer button{padding:9px;font-size:clamp(16px,5dvmin,25px)}
 .play footer .cta{background:#5df5a5;border-color:#acffd1;box-shadow:none}
 .Contrast,.LED{background:black}.LED .strip{color:#ffce41;text-shadow:0 0 13px #ff9200}
-@media(orientation:portrait){.play .strip{visibility:hidden}}
+
 @media(max-height:500px){main{gap:10px;padding-block:12px}.hero{font-size:42px}.logo{max-width:180px}}
+body.sideways{overflow:hidden}
+.sideways main{position:fixed;inset:0;width:100dvw;height:100dvh;min-height:0;max-width:none;margin:0}
+.ready,.countdown{align-items:center;gap:clamp(4px,2dvmin,16px);padding:8px max(18px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(18px,env(safe-area-inset-left));overflow:auto;justify-content:safe center}
+.ready>*{width:min(100%,640px);flex-shrink:0}
+.ready h1{font-size:clamp(24px,8dvmin,42px)}
+.ready p{font-size:clamp(14px,4dvmin,18px);overflow-wrap:anywhere}
+.ready .cta{width:min(100%,360px);padding:12px}
+.countdown .hero{font-size:45dvmin}
+@media(orientation:portrait){
+ .sideways main{width:100dvh;height:100dvw;transform-origin:top left;transform:translateX(100dvw) rotate(90deg);padding:10px max(20px,env(safe-area-inset-bottom)) 10px max(20px,env(safe-area-inset-top))}
+}

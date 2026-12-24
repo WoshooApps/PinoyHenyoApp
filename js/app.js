@@ -100,8 +100,24 @@ async function updateUser(e){
  e.preventDefault()
  try{await request({token:state.token,update:Object.fromEntries(new FormData(e.target))});users()}catch(err){alert(err.message)}
 }
+let landscapeActive=false
+function setLandscape(active){
+ if(active===landscapeActive)return
+ landscapeActive=active
+ const orientation=window.screen?.orientation
+ if(!orientation?.lock)return
+ try{
+  if(active)orientation.lock('landscape').then(()=>{
+   if(!landscapeActive)orientation.unlock()
+  }).catch(()=>{}) // CSS handles browsers that require fullscreen.
+  else orientation.unlock()
+ }catch{} // Orientation APIs may be restricted in embedded browsers.
+}
 function show(html,cls=''){
  clearInterval(timer)
+ const sideways=cls==='ready'||cls==='countdown'||cls.startsWith('play ')
+ setLandscape(sideways)
+ document.body.classList.toggle('sideways',sideways)
  if(cls!=='play Stage'&&!cls.startsWith('play ')){wake?.release();wake=null}
  main.className=cls;main.innerHTML=html;scrollTo(0,0)
 }
@@ -225,9 +241,9 @@ function render(){
  show(heading+'<h2>Choose a category</h2>'+(available||'<p>All words used. Add a new category word to continue.</p>')+btn('Add reserve word','reserve()','sub'))
  break}
  case 'ready':
- show(heading+`<h2 class="gold">${esc(g.categories[g.cat].name)}</h2><p class="center">${g.seconds} seconds · ${g.countdown}s countdown</p><p class="center">Hold the phone sideways against the guesser’s forehead.</p>`+btn('▶ Start','begin()','cta'))
+ show(heading+`<h2 class="gold">${esc(g.categories[g.cat].name)}</h2><p class="center">${g.seconds} seconds · ${g.countdown}s countdown</p><p class="center">Hold the phone sideways against the guesser’s forehead.</p>`+btn('▶ Start','begin()','cta'),'ready')
  break
- case 'count':case 'live':screen();break
+ case 'count':case 'live':showTurn();break
  case 'result':{
  const last=g.log.at(-1)
  show(`<div class="hero gold">${last.result==='correct'?'✓ Correct!':'Time expired'}</div><h1>${esc(last.word)}</h1><p class="center">${esc(t.name)} · ${(last.ms/1000).toFixed(2)} seconds</p>`+btn('OK',"transition('acknowledge')",'cta'))
@@ -254,22 +270,13 @@ function board(){
  ${g.log.map(a=>`<p>R${a.round} · ${esc(g.teams[a.team].name)} · ${esc(a.word)} · ${a.result}</p>`).join('')}</details><p class="status">${status()}</p>`)
 }
 function begin(){
- if(innerWidth<=innerHeight)return rotate()
  transition('start',Date.now())
 }
-function rotate(){
- show('<h1>Rotate your phone</h1><p class="center">Hold it sideways to display the word.</p>'+btn('Continue','render()'))
-}
-function screen(){
+function showTurn(){
  const g=game
  if(g.phase==='live'&&Date.now()>=g.deadline)return transition('finish','expired',Date.now())
- if(innerWidth<=innerHeight){
- rotate()
- if(g.phase==='live')timer=setInterval(()=>{if(Date.now()>=g.deadline)transition('finish','expired',Date.now())},100)
- return
- }
  if(g.phase==='count'){
- show('<div class="hero gold"></div>')
+ show('<div class="hero gold"></div>','countdown')
  const tick=()=>{
  const left=Math.ceil((g.at-Date.now())/1000)
  if(left<=0)return transition('reveal',Date.now())
@@ -280,8 +287,16 @@ function screen(){
  show(`<header><strong>${esc(g.teams[g.team].name)}</strong><output></output></header>
  <div class="strip"><span>${esc(g.word.toUpperCase())}</span></div>
  <footer>${btn('Cancel',"transition('finish','cancel',Date.now())") }${btn('✓ Correct',"transition('finish','correct',Date.now())",'cta')}</footer>`,'play '+g.theme)
- const word=main.querySelector('span'),dx=word.offsetWidth-word.parentElement.clientWidth
- if(dx>0)word.animate([{transform:'translateX(0)',offset:0},{transform:'translateX(0)',offset:.12},{transform:'translateX(-'+dx+'px)',offset:.86},{transform:'translateX(-'+dx+'px)',offset:1}],{duration:Math.max(3000,dx*7),iterations:Infinity})
+ const word=main.querySelector('.strip span')
+ const width=word.offsetWidth, track=word.parentElement.clientWidth
+ if(width>track){
+  word.parentElement.style.textAlign='left'
+  const gap=16
+  word.animate([
+   {transform:'translateX(-'+(width+gap)+'px)'},
+   {transform:'translateX('+(track+gap)+'px)'}
+  ],{duration:Math.max(3500,(width+track+2*gap)*4000/track),easing:'linear',iterations:Infinity})
+ }
  const tick=()=>{
  const n=Math.ceil((g.deadline-Date.now())/1000)
  if(n<=0)return transition('finish','expired',Date.now())
