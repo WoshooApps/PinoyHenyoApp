@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#fff9ea"><meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon.png"><link rel="icon" href="icon.png">
+<title>Pinoy Henyo</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#fff9ea radial-gradient(#eedfc7 1px,transparent 1.4px) 0 0/19px 19px;color:#191933;font:600 16px system-ui,sans-serif;--ink:#191933;--blue:#4544e9}
+main{max-width:490px;margin:auto;padding:max(18px,env(safe-area-inset-top)) 21px max(26px,env(safe-area-inset-bottom));min-height:100svh;display:flex;flex-direction:column;justify-content:center;gap:clamp(16px,3vh,32px)}
+header,.row{display:flex;justify-content:space-between;align-items:center;gap:10px}
+button,textarea{font:inherit;color:inherit;background:white;border:2px solid var(--ink);border-radius:16px;padding:11px;box-shadow:0 3px var(--ink);cursor:pointer;touch-action:manipulation}
+button:active{transform:translateY(3px);box-shadow:none}
+header button{font-size:14px;border-radius:30px;padding:9px 14px;display:flex;align-items:center;gap:6px}
+.logo{text-align:center;transform:rotate(-5deg);position:relative;width:305px;align-self:center;max-width:100%;margin:6px auto 13px}
+h1{margin:0;font:1000 min(19vw,82px)/.85 'Arial Black',system-ui;letter-spacing:-.075em;color:#ffcf34;-webkit-text-stroke:7px var(--ink);paint-order:stroke fill;text-shadow:-2px 6px var(--ink)}
+h1 span{display:block;font-size:.73em;color:#ff7996;letter-spacing:-.045em}
+.logo:before,.logo:after{position:absolute;content:'✦';font-size:49px;color:#55dace;-webkit-text-stroke:2px var(--ink);left:2%;top:-8%;transform:rotate(-10deg)}
+.logo:after{left:auto;right:1%;color:#ffce33;transform:rotate(15deg);font-size:41px;top:6%}
+h3{margin:0 0 12px;font-size:17px;font-weight:850;letter-spacing:-.4px}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px 10px}
+.grid button{position:relative;background:var(--bg);font-weight:800;padding:10px 2px 12px;font-size:14px}
+.grid i{display:block;font:normal 34px/1.3 system-ui;margin-bottom:4px}
+[aria-pressed=true]{background:var(--blue)!important;color:white}
+.grid [aria-pressed=true]:after{content:'✓';position:absolute;right:6px;top:6px;background:white;color:var(--blue);border-radius:100%;width:18px;font-size:13px}
+.row button{flex:1;font-weight:800}
+.primary{background:#ffcf34;font-size:21px;font-weight:900;width:100%;padding:16px;border:3px solid;box-shadow:0 5px var(--ink)}
+h2{font-size:32px;letter-spacing:-1px;margin:0}p{margin:0;line-height:1.55}
+.center{text-align:center}.play{max-width:100%;align-items:center;justify-content:space-between;background:#fff9ea}
+.word{font-size:min(15vw,30vh);font-weight:950;line-height:1.1;max-width:100%;overflow-wrap:normal}
+.play .row{width:min(100%,520px)}.good{background:#76e3b1}.pass{background:#ff9eb1}
+output{font-size:32px;font-weight:900;font-variant-numeric:tabular-nums}
+textarea{width:100%;cursor:text}li{padding:6px}ul{margin:0;padding-left:20px}
+@media(max-height:730px){main{gap:15px}.grid i{font-size:26px}.logo{font-size:12px}h1{font-size:57px}}
+.play .word{overflow-wrap:normal}.center strong{overflow-wrap:anywhere}</style></head><body><main></main><script src="app.js"></script></body></html>
+
