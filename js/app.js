@@ -1,0 +1,316 @@
+'use strict'
+const main=document.querySelector('main')
+const preview=!config.endpoint&&['localhost','127.0.0.1'].includes(location.hostname)
+const key=preview?'henyo-preview':'henyo-family'
+const esc=s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
+const btn=(label,action,cls='')=>`<button type="button" class="${cls}" onclick="${action}">${label}</button>`
+const field=(label,name,value='',type='text',attrs='')=>`<label>${label}<input required type="${type}" name="${name}" value="${esc(value)}" maxlength="80" ${attrs}></label>`
+const logo='<img class="logo" src="assets/images/logo.png" alt="Pinoy Henyo Family Edition">'
+const unique=arr=>new Set(arr.map(s=>s.toLowerCase())).size===arr.length
+let state=JSON.parse(localStorage.getItem(key)||'null'), game, draft, timer, wake, busy=false, conflict=false
+const admin=()=>state.user.role!=='Player'
+const owner=()=>state.user.role==='Superadmin'
+const empty=()=>({settings:{...rules.defaults},games:[],categories:[]})
+function save(){
+ try{localStorage.setItem(key,JSON.stringify(state))}
+ catch{alert('Device storage full. Keep this page open until synced.')}
+}
+function change(){
+ state.change=crypto.randomUUID()
+ save()
+ if(!['live','count','category','ready'].includes(game?.phase))sync()
+}
+async function request(payload){
+ const res=await fetch(config.endpoint,{method:'POST',body:JSON.stringify(payload)})
+ const data=await res.json()
+ if(data.error)throw Error(data.error)
+ return data
+}
+function status(){
+ return preview?'Local preview · Saved on this device':conflict?'Sync conflict · Open account':!navigator.onLine?'Offline · Saved locally':busy?'Syncing…':state.change?'Changes pending':'Online · Synced'
+}
+function refreshStatus(){document.querySelectorAll('.status').forEach(el=>el.textContent=status())}
+async function sync(force=false){
+ if(preview||!state||busy||conflict||!navigator.onLine||['live','count'].includes(game?.phase))return
+ if(Date.now()>=state.expires)return login()
+ const current=state, change=state.change
+ busy=true;refreshStatus()
+ try{
+ const data=await request({token:state.token,rev:state.rev,change,db:change?state.db:undefined})
+ if(current!==state)return
+ if(data.conflict||(!change&&state.change&&data.rev!==state.rev)){conflict=true;return}
+ if(change===state.change){
+ const redraw=data.rev!==state.rev&&!change||state.user.role!==data.user.role
+ if(change&&!redraw)state.change=null
+ else Object.assign(state,data,{change:null})
+ if(game)game=state.db.games.find(g=>g.id===game.id)
+ if(redraw||force){if(game&&admin())render();else home()}
+ }
+ state.rev=data.rev
+ save()
+ if(state.change&&state.change!==change)setTimeout(sync,100)
+ }catch(e){
+ if(e.message==='Denied'){signOut();return}
+ if(force)alert(e.message)
+ }finally{busy=false;refreshStatus()}
+}
+function signOut(){
+ if(state?.token)request({token:state.token,logout:true}).catch(()=>{})
+ localStorage.removeItem(key);state=null;game=null;conflict=false;login()
+}
+function login(){
+ show(logo+'<h1>Tara, laro tayo!</h1>'+(!config.clientId||!config.endpoint?'<p class="center">Private access is awaiting Google setup.</p>':btn('Sign in with Google','authorize()','cta'))+'<p class="center">🔒 Pre-registered family accounts only</p>')
+}
+function authorize(){
+ if(!window.google)return alert('Connect to the internet to sign in.')
+ google.accounts.oauth2.initCodeClient({client_id:config.clientId,scope:'openid email',ux_mode:'popup',callback:async r=>{
+ if(!r.code)return
+ try{
+ const fresh=await request({code:r.code})
+ if(state?.change&&fresh.user.id===state.user.id&&fresh.user.role!=='Player'){
+  fresh.db=state.db;fresh.rev=state.rev;fresh.change=state.change
+ }
+ state=fresh;save();home();if(state.change)sync()
+ }catch(e){alert(e.message)}
+ }}).requestCode()
+}
+function account(){
+ show(topbar('Account')+`<h2>${esc(state.user.name)}</h2><p class="center">${esc(state.user.role)}</p><p class="status">${status()}</p>`+
+ (preview?'':conflict?'<p>Another device saved changes. Export this device’s copy before loading the online version.</p>'+btn('Export local copy','backup()')+btn('Load online version','reloadCloud()'):btn('Sync now','sync(true)'))+
+ (owner&&!preview?btn('Manage users','users()'):'')+
+ (preview?'':btn('Sign out','if(!state.change||confirm(\'Discard unsynced changes?\'))signOut()','sub')))
+}
+function backup(){
+ const a=document.createElement('a')
+ a.href=URL.createObjectURL(new Blob([JSON.stringify(state.db)],{type:'application/json'}))
+ a.download='family-game-backup.json';a.click()
+}
+async function reloadCloud(){
+ if(!confirm('Replace local data with the online version?'))return
+ try{const data=await request({token:state.token});Object.assign(state,data,{change:null});conflict=false;save();home()}catch(e){alert(e.message)}
+}
+async function users(){
+ try{
+ const {users}=await request({token:state.token,list:true})
+ show(topbar('Users')+users.map(u=>`<p>${esc(u.name)} · ${esc(u.role)} · ${esc(u.status)}<br>${esc(u.email)}</p>`).join('')+
+ `<form onsubmit="updateUser(event)">${field('Google account','email','','email')}${field('Display name','name')}<select name="role"><option>Player</option><option>Admin</option><option>Superadmin</option></select><select name="status"><option>Active</option><option>Disabled</option></select><button class="cta">Add or update</button></form>`)
+ }catch(e){alert(e.message)}
+}
+async function updateUser(e){
+ e.preventDefault()
+ try{await request({token:state.token,update:Object.fromEntries(new FormData(e.target))});users()}catch(err){alert(err.message)}
+}
+function show(html,cls=''){
+ clearInterval(timer)
+ if(cls!=='play Stage'&&!cls.startsWith('play ')){wake?.release();wake=null}
+ main.className=cls;main.innerHTML=html;scrollTo(0,0)
+}
+const topbar=title=>`<header>${btn('‹ Home','home()')}<b>${title}</b></header>`
+function home(){
+ game=null
+ const active=state.db.games.filter(g=>g.phase!=='archived')
+ show(`<header>${btn('Hi, '+esc(state.user.name)+'!','account()')}${admin()?btn('⚙ Settings','settings()'):''}</header>${logo}
+ <h2>Family game night</h2>${admin()?btn(active.length?'▶ Start or resume':'＋ Create game',active.length?'games(false)':'edit()','cta')+(active.length?btn('＋ Create game','edit()'):''):btn('Leaderboards','games(false)','cta')}
+ <div class="menu">${admin()?btn('📚 Categories & words','library()'):''}${btn('🏆 Game history','games(true)')}${btn('💬 How to play','help()')}${btn('⚙ Account & sync','account()')}</div><p class="status">${status()}</p>`)
+}
+function help(){
+ show(topbar('How to play')+`<h1>Oo, Hindi, Pwede</h1><p>Every round, each pair plays once in random order. Choose a category, then hold the phone sideways against the guesser’s forehead.</p><p>The game master taps Start. Ask questions or guess aloud. The helper can only say Oo, Hindi or Pwede. No gestures or extra clues.</p><p>Tap Correct for one point. Cancel replaces the word and restarts the same turn without a penalty. A timeout earns zero. Equal scores share a rank.</p>`)
+}
+function games(history){
+ show(topbar(history?'Game history':'Games')+state.db.games.map((g,i)=>(g.phase==='archived')===history?`<section class="panel"><h2>${esc(g.title)}</h2><small>${new Date(g.completed||g.created).toLocaleDateString()} · ${g.teams.length} teams · ${g.rounds} ${g.rounds===1?"round":"rounds"} · ${g.phase==='draft'?'Ready':history?'Final':'In progress'}</small>
+ ${btn(history||!admin()?'View results':g.phase==='draft'?'Start game':'Resume',`openGame(${i})`)}
+ ${admin()&&g.phase==='draft'?btn('Edit','edit('+i+')','sub'):''}</section>`:'').join('')+(!state.db.games.some(g=>(g.phase==='archived')===history)?'<p>No games yet.</p>':''))
+}
+function controls(s){
+ return field('Rounds per game','rounds',s.rounds,'number','min="1"')+
+ field('Seconds per turn','seconds',s.seconds,'number','min="1"')+
+ field('Ready countdown (seconds)','countdown',s.countdown,'number','min="0"')+
+ `<label>Word display theme<select name="theme">${rules.themes.map(t=>`<option ${s.theme===t?'selected':''}>${t}</option>`).join('')}</select></label>`
+}
+function values(f){
+ return {rounds:+f.rounds.value,seconds:+f.seconds.value,countdown:+f.countdown.value,theme:f.theme.value}
+}
+function settings(){
+ show(topbar('Settings')+`<h1>Game defaults</h1><p>Applies to new games only. Existing games keep their own settings.</p><form onsubmit="event.preventDefault();state.db.settings=values(this);change();home()">${controls(state.db.settings)}<button class="cta">Save defaults</button></form>`)
+}
+function categoryForm(c,i){
+ return `<details ${!c.name?'open':''}><summary>${esc(c.name||'＋ New category')} · ${c.words.length} words</summary><form onsubmit="saveCategory(event,${i})">
+ ${field('Category','category',c.name)}
+ <label>One word per line · prefix disabled words with ~<textarea required name="words" rows="7">${esc(c.words.join('\n'))}</textarea></label>
+ <label><input name="enabled" type="checkbox" ${c.disabled?'':'checked'}> Enabled</label>
+ <button>Save category</button>${i>=0?btn('Delete category',`removeCategory(${i})`,'sub'):''}</form></details>`
+}
+function library(){
+ show(topbar('Word library')+'<p>Changes apply to future selections. Saved games keep their own copies.</p>'+categoryForm({words:[]},-1)+state.db.categories.map(categoryForm).join(''))
+}
+const lines=s=>s.split('\n').map(w=>w.trim()).filter(Boolean)
+function saveCategory(e,i){
+ e.preventDefault()
+ const f=e.target,cats=state.db.categories,name=f.category.value.trim(),words=lines(f.words.value)
+ if(!name||!words.length||words.includes('~')||!unique(words.map(w=>w.replace(/^~/,'')))||cats.some((c,j)=>i!==j&&c.name.toLowerCase()===name.toLowerCase()))return alert('Use a unique category name and distinct words.')
+ cats[i<0?cats.length:i]={name,words,disabled:!f.enabled.checked}
+ change();library()
+}
+function removeCategory(i){
+ if(confirm('Remove this category from the library?')){state.db.categories.splice(i,1);change();library()}
+}
+function teamForm(t={},i=0){
+ return `<div class="panel team">${field('Team name','team',t.name||'Team '+(i+1))}<div class="row">${field('Guesser','guesser',t.guesser)}${field('Helper','helper',t.helper)}</div>${btn('Remove team','this.closest(\'.team\').remove()','sub')}</div>`
+}
+function deckForm(c={name:'',words:[]},selected=false){
+ return `<details class="deck" ${c.name?'':'open'}><summary>${esc(c.name||'New game category')} · ${c.words.length} words</summary>
+ <label>Category<input name="category" maxlength="80" value="${esc(c.name)}"></label>
+ <label>Game words · one per line<textarea rows="6">${esc(c.words.join('\n'))}</textarea></label></details>
+ <label><input type="checkbox" ${selected?'checked':''}> Include ${esc(c.name||'this category')}</label>`
+}
+function edit(i=-1){
+ draft=state.db.games[i]||null
+ const saved=draft?.categories||[]
+ const rest=state.db.categories.filter(c=>!c.disabled&&!saved.some(d=>d.name===c.name)).map(c=>({...c,words:c.words.filter(w=>!w.startsWith('~'))}))
+ show(topbar('Game setup')+`<form onsubmit="saveGame(event)">
+ ${field('Game / event title','title',draft?.title||'','text','placeholder="Year End Party 2026"')}
+ <h2>Categories & words</h2><small>Expand to add or remove words for this game only.</small>
+ <div id="decks">${saved.map(c=>deckForm(c,true)).join('')}${rest.map(c=>deckForm(c,!draft)).join('')}</div>
+ ${btn('＋ New game category','addDeck()')}
+ <h2>Teams</h2><div id="pairs" style="display:grid;gap:12px">${(draft?.teams||[{},{}]).map(teamForm).join('')}</div>
+ ${btn('＋ Add team','addTeam()')}
+ <h2>Game settings</h2>${controls(draft||state.db.settings)}
+ <p id="summary" class="status"></p><button class="cta">Save game</button></form>`)
+ main.oninput=summary;main.onclick=()=>queueMicrotask(summary);summary()
+}
+function addDeck(){document.querySelector('#decks').insertAdjacentHTML('beforeend',deckForm(undefined,true))}
+function addTeam(){document.querySelector('#pairs').insertAdjacentHTML('beforeend',teamForm({},main.querySelectorAll('.team').length))}
+function summary(){
+ const el=main.querySelector('#summary')
+ if(!el)return
+ const f=main.querySelector('form'),n=main.querySelectorAll('.team').length*f.rounds.value
+ el.textContent=n+' turns · '+Math.ceil(n*f.seconds.value/60)+' min of turn time'
+}
+function saveGame(e){
+ e.preventDefault()
+ if(!admin()||draft&&state.db.games.find(g=>g.id===draft.id)?.phase!=='draft')return home()
+ const f=e.target,title=f.elements.namedItem('title').value.trim()
+ const teams=Array.from(f.querySelectorAll('.team'),el=>{
+ const [name,guesser,helper]=Array.from(el.querySelectorAll('input'),x=>x.value.trim())
+ return {name,guesser,helper}
+ })
+ if(!title||!teams.length||!unique(teams.map(t=>t.name))||teams.some(t=>!t.name||!t.guesser||!t.helper||!unique([t.guesser,t.helper])))return alert('Enter a title and unique team names. Each team needs two distinct players.')
+ const categories=Array.from(f.querySelectorAll('.deck')).filter(d=>d.nextElementSibling.querySelector('input').checked).map(d=>({name:d.querySelector('input').value.trim(),words:lines(d.querySelector('textarea').value)}))
+ if(!categories.length||!unique(categories.map(c=>c.name))||categories.some(c=>!c.name||!c.words.length))return alert('Include named categories with at least one word each.')
+ const words=categories.flatMap(c=>c.words)
+ if(!unique(words))return alert('Remove duplicate words across the selected categories.')
+ const s=values(f)
+ if(words.length<teams.length*s.rounds)return alert('Add more words or reduce rounds. You need at least '+teams.length*s.rounds+' distinct words.')
+ const g={id:crypto.randomUUID(),created:Date.now(),phase:'draft',log:[],...s,title,teams,categories}
+ if(draft)Object.assign(state.db.games.find(x=>x.id===draft.id),{...g,id:draft.id,created:draft.created})
+ else state.db.games.unshift(g)
+ change();games(false)
+}
+function openGame(i){
+ game=state.db.games[i]
+ if(!admin())return board()
+ if(game.phase==='draft'){rules.next(game);change()}
+ render()
+}
+function transition(action,...args){
+ rules[action](game,...args)
+ change();render()
+}
+function render(){
+ const g=game,t=g.teams[g.team]
+ const heading=topbar('Round '+g.round+' of '+g.rounds)+`<h1>${esc(t.name)}</h1><p class="center">${esc(t.guesser)} guesses · ${esc(t.helper)} helps</p>`
+ switch(g.phase){
+ case 'category':{
+ const available=g.categories.map((c,i)=>rules.available(g,c).length?btn(esc(c.name),`transition('select',${i})`):'').join('')
+ show(heading+'<h2>Choose a category</h2>'+(available||'<p>All words used. Add a new category word to continue.</p>')+btn('Add reserve word','reserve()','sub'))
+ break}
+ case 'ready':
+ show(heading+`<h2 class="gold">${esc(g.categories[g.cat].name)}</h2><p class="center">${g.seconds} seconds · ${g.countdown}s countdown</p><p class="center">Hold the phone sideways against the guesser’s forehead.</p>`+btn('▶ Start','begin()','cta'))
+ break
+ case 'count':case 'live':screen();break
+ case 'result':{
+ const last=g.log.at(-1)
+ show(`<div class="hero gold">${last.result==='correct'?'✓ Correct!':'Time expired'}</div><h1>${esc(last.word)}</h1><p class="center">${esc(t.name)} · ${(last.ms/1000).toFixed(2)} seconds</p>`+btn('OK',"transition('acknowledge')",'cta'))
+ break}
+ default:board()
+ }
+}
+function reserve(){
+ const category=game.categories[game.cat??0]
+ const word=prompt('New unused word for '+category.name)?.trim()
+ if(!word)return
+ if(!unique([...game.categories.flatMap(c=>c.words),word]))return alert('Word already assigned.')
+ category.words.push(word);change();render()
+}
+function board(){
+ const g=game,final=g.phase==='archived'
+ show(topbar(final?'Final results':'Leaderboard')+
+ `<h1>${esc(g.title)}</h1><h2 class="gold">${final?'🏆 Final rankings':'Round '+(g.round||1)+' of '+g.rounds}</h2>
+ <p class="center">${rules.played(g)} of ${rules.total(g)} turns completed</p>
+ <table><tr><th>Rank</th><th>Team</th><th>Score</th></tr>${rules.scores(g).map(t=>`<tr><td>${t.rank}</td><td>${esc(t.name)}<br><small>${esc(t.guesser)} &amp; ${esc(t.helper)}</small></td><td>${t.score}</td></tr>`).join('')}</table>
+ ${!final&&admin()?btn('Next team →',"transition('next')",'cta'):''}
+ <details><summary>Game details</summary><p>${g.rounds} ${g.rounds===1?"round":"rounds"} · ${g.seconds}s per turn</p><p>${g.categories.map(c=>esc(c.name)).join(', ')}</p>
+ ${rules.scores(g).map(t=>`<p>${esc(t.name)} · ${t.canceled} canceled · ${t.expired} expired</p>`).join('')}
+ ${g.log.map(a=>`<p>R${a.round} · ${esc(g.teams[a.team].name)} · ${esc(a.word)} · ${a.result}</p>`).join('')}</details><p class="status">${status()}</p>`)
+}
+function begin(){
+ if(innerWidth<=innerHeight)return rotate()
+ transition('start',Date.now())
+}
+function rotate(){
+ show('<h1>Rotate your phone</h1><p class="center">Hold it sideways to display the word.</p>'+btn('Continue','render()'))
+}
+function screen(){
+ const g=game
+ if(g.phase==='live'&&Date.now()>=g.deadline)return transition('finish','expired',Date.now())
+ if(innerWidth<=innerHeight){
+ rotate()
+ if(g.phase==='live')timer=setInterval(()=>{if(Date.now()>=g.deadline)transition('finish','expired',Date.now())},100)
+ return
+ }
+ if(g.phase==='count'){
+ show('<div class="hero gold"></div>')
+ const tick=()=>{
+ const left=Math.ceil((g.at-Date.now())/1000)
+ if(left<=0)return transition('reveal',Date.now())
+ main.firstChild.textContent=left
+ }
+ timer=setInterval(tick,60);tick();return
+ }
+ show(`<header><strong>${esc(g.teams[g.team].name)}</strong><output></output></header>
+ <div class="strip"><span>${esc(g.word.toUpperCase())}</span></div>
+ <footer>${btn('Cancel',"transition('finish','cancel',Date.now())") }${btn('✓ Correct',"transition('finish','correct',Date.now())",'cta')}</footer>`,'play '+g.theme)
+ const word=main.querySelector('span'),dx=word.offsetWidth-word.parentElement.clientWidth
+ if(dx>0)word.animate([{transform:'translateX(0)',offset:0},{transform:'translateX(0)',offset:.12},{transform:'translateX(-'+dx+'px)',offset:.86},{transform:'translateX(-'+dx+'px)',offset:1}],{duration:Math.max(3000,dx*7),iterations:Infinity})
+ const tick=()=>{
+ const n=Math.ceil((g.deadline-Date.now())/1000)
+ if(n<=0)return transition('finish','expired',Date.now())
+ main.querySelector('output').textContent=String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0')
+ }
+ timer=setInterval(tick,80);tick()
+ if(!wake)navigator.wakeLock?.request('screen').then(lock=>{if(game?.phase==='live')wake=lock;else lock.release()}).catch(()=>{})
+}
+window.onresize=()=>{if(['count','live','ready'].includes(game?.phase))render()}
+window.ononline=()=>{refreshStatus();sync()}
+window.onoffline=refreshStatus
+async function boot(){
+ if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js')
+ if(preview&&!state){
+ const categories=await (await fetch('sample.json')).json()
+ state={db:{...empty(),categories},user:{name:'Game Master',role:'Superadmin'}}
+ save()
+ }
+ if(!preview){
+ const script=document.createElement('script')
+ script.src='https://accounts.google.com/gsi/client';document.head.append(script)
+ if(!state||Date.now()>state.expires)return login()
+ if(navigator.onLine){await sync();if(!state)return}
+ }
+ home()
+}
+setInterval(()=>{
+ if(preview||!state)return
+ if(Date.now()>=state.expires){if(!main.querySelector('.logo')||main.querySelector('header'))login();return}
+ if(state.change)sync()
+},30000)
+boot()

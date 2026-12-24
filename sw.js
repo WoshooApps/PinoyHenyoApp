@@ -1,13 +1,13 @@
-const cacheName='henyo-v1'
-self.oninstall=e=>e.waitUntil(caches.open(cacheName).then(c=>c.addAll(['./','./index.html','./app.js','./manifest.webmanifest','./icon.png'])))
-self.onactivate=e=>e.waitUntil(self.clients.claim())
+const cacheName='henyo-v3'
+const assets=['./','./index.html','./css/style.css','./js/config.js','./js/engine.js','./js/app.js','./assets/images/logo.png','./manifest.webmanifest','./assets/icons/icon.png']
+if(['localhost','127.0.0.1'].includes(location.hostname))assets.push('./sample.json')
+self.oninstall=e=>e.waitUntil(caches.open(cacheName).then(c=>c.addAll(assets)).then(()=>self.skipWaiting()))
+self.onactivate=e=>e.waitUntil(Promise.all(['henyo-v1','henyo-v2'].map(name=>caches.delete(name))).then(()=>self.clients.claim()))
 self.onfetch=e=>{
- if(e.request.method==='GET' && e.request.url.startsWith(self.registration.scope))
- e.respondWith(caches.open(cacheName).then(async c=>{
- try{
- const res=await fetch(e.request)
- if(res.ok)await c.put(e.request,res.clone())
+ const r=e.request
+ if(r.method!=='GET'||!r.url.startsWith(self.registration.scope))return
+ e.respondWith(fetch(r).then(async res=>{
+ if(res.ok&&assets.some(a=>new URL(a,self.registration.scope).href===r.url))await (await caches.open(cacheName)).put(r,res.clone())
  return res
- }catch{return await c.match(e.request,{ignoreSearch:true})||Response.error()}
- }))
+ }).catch(async()=> (await caches.open(cacheName)).match(r,{ignoreSearch:true})))
 }

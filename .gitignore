@@ -1,0 +1,17 @@
+/Local Preview.html
+.env
+.env.*
+.clasp.json
+client_secret*.json
+credentials*.json
+*.gs
+*.pem
+*.key
+family-game-backup*.json
+/Backend/
+/Development/
+/Database/
+/Documentation/
+/Resources/
+/res/
+/Notes*.txt
