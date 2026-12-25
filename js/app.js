@@ -361,9 +361,16 @@ function transition(action,...args){
  rules[action](game,...args)
  change();render()
 }
-function turnHeading(parent){
+function timeLimit(seconds){
+ const minutes=Math.floor(seconds/60),remaining=seconds%60
+ const parts=[]
+ if(minutes)parts.push(minutes+(minutes===1?' minute':' minutes'))
+ if(remaining||!minutes)parts.push(remaining+(remaining===1?' second':' seconds'))
+ return parts.join(' ')
+}
+function turnHeading(parent,showPlayers=true){
  const g=game,t=g.teams[g.team]
- return topbar('Round '+g.round+' of '+g.rounds,parent)+`<h1>${esc(t.name)}</h1><p class="center">${esc(t.guesser)} guesses · ${esc(t.helper)} helps</p>`
+ return topbar('Round '+g.round+' of '+g.rounds,parent)+`<h1>${esc(t.name)}</h1>`+(showPlayers?`<p class="center">${esc(t.guesser)} guesses · ${esc(t.helper)} helps</p>`:'')
 }
 function categoryScreen(){
  const g=game
@@ -380,11 +387,10 @@ function pickCategory(i){
 function render(){
  if(game.phase==='draft')return teamList()
  const g=game,t=g.teams[g.team]
- const heading=turnHeading(categoryScreen)
  switch(g.phase){
  case 'category':return categoryScreen()
  case 'ready':
- show(heading+`<h2 class="gold">${esc(g.categories[g.cat].name)}</h2><p class="center">${g.seconds} seconds · ${g.countdown}s countdown</p><p class="center">Hold the phone sideways against the guesser’s forehead.</p>`+btn('▶ Start','begin()','cta'),'ready')
+ show(turnHeading(categoryScreen,false)+`<h2 class="gold">${esc(g.categories[g.cat].name)}</h2><p class="center">Time limit: ${timeLimit(g.seconds)}</p>`+btn('▶ Start','begin()','cta'),'ready')
  break
  case 'count':case 'live':showTurn();break
  case 'result':{
