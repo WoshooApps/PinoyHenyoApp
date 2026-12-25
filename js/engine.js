@@ -5,6 +5,7 @@ const rules = {
   pick(list){return list[Math.floor(Math.random()*list.length)]},
   available(g,c){
     const used=new Set(g.log.map(a=>a.word.toLowerCase()))
+    for(const w of g.categories?.[0]?.retired||[])used.add(w.toLowerCase())
     return c.words.filter(w=>!used.has(w.toLowerCase()))
   },
   total(g){return g.teams.length*g.rounds},
@@ -16,7 +17,7 @@ const rules = {
     g.log=g.log.map(a=>({...a,team:indexes.indexOf(a.team)}))
     if(g.log.some(a=>a.team<0))return 'Keep teams with recorded turns.'
     g.team=indexes.indexOf(g.team)
-    if(g.phase!=='result'&&this.played(g)>=this.total(g))return 'Keep another turn or round to continue this game.'
+    if(this.played(g)>this.total(g)||g.team<0&&this.played(g)===this.total(g))return 'Keep another turn or round to continue this game.'
     if(g.team<0){
       if(['live','count'].includes(g.phase))return 'Keep the current team until the turn ends.'
       g.phase='board'
@@ -32,17 +33,32 @@ const rules = {
       }
     }
   },
-  next(g){
-    if(!['draft','board'].includes(g.phase)) return
-    const n=this.played(g)
-    if(n>=this.total(g))return
+  currentRound(g){
     const counts=new Map()
     for(const a of g.log)if(a.result!=='cancel')counts.set(a.round,(counts.get(a.round)||0)+1)
-    g.round=1
-    while(counts.get(g.round)===g.teams.length)g.round++
-    const done=g.log.filter(a=>a.round===g.round && a.result!=='cancel')
-    g.team=this.pick(g.teams.map((_,i)=>i).filter(i=>!done.some(a=>a.team===i)))
-    g.phase='category'
+    let round=1
+    while(round<g.rounds&&g.teams.length&&counts.get(round)===g.teams.length)round++
+    return round
+  },
+  resultFor(g,team,round){
+    return g.log.find(a=>a.round===round&&a.team===team&&a.result!=='cancel')
+  },
+  randomTeam(g,round){
+    const all=g.teams.map((_,i)=>i)
+    const waiting=all.filter(i=>!this.resultFor(g,i,round))
+    return this.pick(waiting.length?waiting:all)
+  },
+  choose(g,team,round){
+    if(!['draft','board','category','ready'].includes(g.phase)||!g.teams[team]||round<1||round>this.currentRound(g))return
+    if(g.phase==='ready'&&g.team===team&&g.round===round)return
+    delete g.cat
+    delete g.word
+    Object.assign(g,{team,round,phase:'category'})
+  },
+  next(g){
+    if(!['draft','board'].includes(g.phase)||this.played(g)>=this.total(g))return
+    const round=this.currentRound(g)
+    this.choose(g,this.randomTeam(g,round),round)
   },
   select(g,i){
     if(g.phase!=='category')return
@@ -65,6 +81,13 @@ const rules = {
     if(now>=g.deadline)result='expired'
     else if(result==='expired')return
     const {team,round,cat,word}=g
+    const prior=this.resultFor(g,team,round)
+    if(prior&&result!=='cancel'){
+      // Category contents are stripped from player sync responses.
+      const deck=g.categories[0]
+      deck.retired=[...(deck.retired||[]),prior.word.toLowerCase()]
+      g.log.splice(g.log.indexOf(prior),1)
+    }
     g.log.push({team,round,cat,word,result,at:now,ms:Math.max(0,g.seconds*1000-Math.max(0,g.deadline-now))})
     g.phase='result'
     if(result==='cancel'){
@@ -72,9 +95,9 @@ const rules = {
       this.select(g,cat)
     }
   },
-  acknowledge(g){
+  acknowledge(g,review=false){
     if(g.phase!=='result')return
-    g.phase=this.played(g)===this.total(g)?'archived':'board'
+    g.phase=!review&&this.played(g)===this.total(g)?'archived':'board'
     if(g.phase==='archived')g.completed=Date.now()
   },
   scores(g){
