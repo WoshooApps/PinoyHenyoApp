@@ -60,7 +60,7 @@ function signOut(){
 }
 function login(){
  backTarget=null
- show(logo+'<h1>Tara, laro tayo!</h1>'+(!config.clientId||!config.endpoint?'<p class="center">Private access is awaiting Google setup.</p>':btn('Sign in with Google','authorize()','cta'))+'<p class="center">🔒 Pre-registered family accounts only</p>')
+ show(logo+'<div class="login-actions"><h1>Tara, laro tayo!</h1>'+(!config.clientId||!config.endpoint?'<p class="center">Private access is awaiting Google setup.</p>':btn('Sign in with Google','authorize()','cta'))+'<p class="center">🔒 Pre-registered family accounts only</p></div>','login')
 }
 function authorize(){
  if(!window.google)return alert('Connect to the internet to sign in.')
