@@ -36,7 +36,7 @@ table{width:100%;border-collapse:collapse;text-align:left}td,th{padding:10px 4px
 .play strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 output{font-weight:900;font-variant-numeric:tabular-nums;color:var(--gold);font-size:1.3em}
 .strip{overflow:hidden;width:100%;text-align:center;white-space:nowrap}
-.strip span{display:inline-block;font:950 31dvmin/1.25 system-ui;letter-spacing:-.035em;white-space:pre}
+.strip span{display:inline-block;font:950 38.75dvmin/1.25 system-ui;letter-spacing:-.035em;white-space:pre}
 .play footer{margin-top:auto;display:grid;grid-template-columns:1fr 2fr 1fr;align-items:center;gap:14px}
 .play footer button{padding:9px;font-size:clamp(16px,5dvmin,25px)}
 .play footer .cta{background:#5df5a5;border-color:#acffd1;box-shadow:none}
