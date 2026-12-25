@@ -333,15 +333,16 @@ function teamList(round=rules.currentRound(game)){
  const canPlay=admin()&&!pending&&g.teams.length
  const waiting=g.teams.some((_,i)=>!rules.resultFor(g,i,round))
  selectedRound=round
- show(topbar('View Game',()=>games(false),true,editButton())+'<h1>'+esc(g.title)+'</h1>'+
+ show(topbar('Game',()=>games(false),true,editButton())+'<h1>'+esc(g.title)+'</h1>'+
  (g.rounds===1?'':limit>1?'<label>Round<select onchange="teamList(+this.value)">'+Array.from({length:limit},(_,i)=>'<option value="'+(i+1)+'" '+(round===i+1?'selected':'')+'>Round '+(i+1)+' of '+g.rounds+'</option>').join('')+'</select></label>':'<h2>Round '+round+' of '+g.rounds+'</h2>')+
  (admin()&&pending?btn('Resume turn','prepareAudio();render()','cta'):'')+
  (g.teams.length?'':'<p>No teams yet. Use Edit to add players.</p>')+
  g.teams.map((t,i)=>{
  const result=rules.resultFor(g,i,round)
  const label=result?(result.result==='expired'?'Time expired · ':'Played · ')+elapsedTime(result.ms,result.result==='correct'):'Waiting'
- return '<section class="panel"><h2>'+esc(t.name)+'</h2><p>Guesser · '+esc(t.guesser)+'<br>Helper · '+esc(t.helper)+'</p><small>'+label+'</small>'+
- (canPlay?btn(result?'Play Again':'Play','chooseTeam('+round+','+i+')',result?'replay':''):'')+'</section>'
+ const icon=result?'<path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" d="M20 10a8 8 0 1 0 0 5M20 4v6h-6"/>':'<path fill="currentColor" d="M6 4a1 1 0 0 1 1.5-.86l13 8a1 1 0 0 1 0 1.72l-13 8A1 1 0 0 1 6 20Z"/>'
+ const action=canPlay?`<button type="button" class="team-action${result?' replay':''}" aria-label="${result?'Play Again':'Play'} · ${esc(t.name)}" onclick="chooseTeam(${round},${i})"><svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true">${icon}</svg></button>`:''
+ return `<section class="panel team-card"><div><h2>${esc(t.name)}</h2><p>Guesser · ${esc(t.guesser)}<br>Helper · ${esc(t.helper)}</p><small>${label}</small></div>${action}</section>`
  }).join('')+
  (canPlay&&complete?btn('Finish game','finishGame()'):'')+
  (canPlay?'<small class="center">'+(waiting?'Random selection includes only teams waiting this round.':'All teams have played. Random selection will offer a replay.')+'</small>'+btn('Choose random team','chooseTeam('+round+')','cta'):'')+
