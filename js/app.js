@@ -362,8 +362,12 @@ function transition(action,...args){
  rules[action](game,...args)
  change();render()
 }
+function elapsedTime(ms,correct){
+ if(correct&&ms<60000)return (ms/1000).toFixed(3)+(ms===1000?' second':' seconds')
+ return timeLimit(ms/1000)
+}
 function timeLimit(seconds){
- const minutes=Math.floor(seconds/60),remaining=seconds%60
+ const minutes=Math.floor(seconds/60),remaining=Math.round(seconds%60*1000)/1000
  const parts=[]
  if(minutes)parts.push(minutes+(minutes===1?' minute':' minutes'))
  if(remaining||!minutes)parts.push(remaining+(remaining===1?' second':' seconds'))
@@ -417,9 +421,9 @@ function render(){
  const last=g.log.at(-1)
  const correct=last.result==='correct'
  const category=last.customCategory||g.categories[last.cat]?.name
- show(`<div class="ready-info"><header><strong>${correct?'✓ Correct!':'Time expired'}</strong><strong>${esc(t.name)}</strong></header>
- <p class="center gold">${esc(category)}</p><h1>${esc(last.word.toUpperCase())}</h1>
- <p class="center">Elapsed time: ${correct?(last.ms/1000).toFixed(3)+' seconds':timeLimit(last.ms/1000)}</p></div>`+btn('OK',"transition('acknowledge',true)",'cta'),'ready turn-result')
+ show(`<div class="ready-info"><header class="${correct?'success':'timeout'}">${correct?'✓ Correct!':'Time Expired'}</header>
+ <p class="center gold"><span>${esc(t.name)} · </span>${esc(category)}</p><h1>${esc(last.word.toUpperCase())}</h1>
+ <p class="center">Elapsed time: ${elapsedTime(last.ms,correct)}</p></div>`+btn('OK',"transition('acknowledge',true)",'cta'),'ready turn-result')
  break
  }
  default:board()
