@@ -144,7 +144,7 @@ window.onbeforeunload=e=>{
 }
 function show(html,cls=''){
  clearInterval(timer)
- const sideways=cls==='ready'||cls==='countdown'||cls.startsWith('play ')
+ const sideways=cls==='ready'||cls==='ready expired'||cls==='countdown'||cls.startsWith('play ')
  setLandscape(sideways)
  document.body.classList.toggle('sideways',sideways)
  if(cls!=='play Stage'&&!cls.startsWith('play ')){wake?.release();wake=null}
@@ -415,7 +415,14 @@ function render(){
  case 'result':{
  backTarget=()=>transition('acknowledge',true)
  const last=g.log.at(-1)
- show(`<div class="hero gold">${last.result==='correct'?'✓ Correct!':'Time expired'}</div><h1>${esc(last.word)}</h1><p class="center">${esc(t.name)} · ${(last.ms/1000).toFixed(3)} seconds</p>`+btn('OK',"transition('acknowledge',true)",'cta')+teamsButton()+editButton())
+ if(last.result==='expired'){
+ const category=last.customCategory||g.categories[last.cat]?.name
+ show(`<div class="ready-info"><header><strong>Time expired</strong><strong>${esc(t.name)}</strong></header>
+ <p class="center gold">${esc(category)}</p><h1>${esc(last.word.toUpperCase())}</h1>
+ <p class="center">Hindi nahulaan!</p></div>`+btn('OK',"transition('acknowledge',true)",'cta'),'ready expired')
+ break
+ }
+ show(`<div class="hero gold">✓ Correct!</div><h1>${esc(last.word)}</h1><p class="center">${esc(t.name)} · ${(last.ms/1000).toFixed(3)} seconds</p>`+btn('OK',"transition('acknowledge',true)",'cta')+teamsButton()+editButton())
  break}
  default:board()
  }

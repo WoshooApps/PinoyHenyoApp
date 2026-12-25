@@ -79,3 +79,7 @@ body.sideways{overflow:hidden}
 .nav button{min-height:44px;white-space:nowrap;padding:8px 5px;color:var(--ice)}
 .nav button[aria-label="Home"]{display:grid;place-items:center;width:40px}
 @media(max-width:420px){.nav{font-size:14px;gap:3px}.nav button{padding-inline:3px}}
+.ready.expired header{font-size:clamp(16px,5dvmin,28px);overflow-wrap:anywhere}
+.ready.expired header strong:last-child{text-align:right}
+.ready.expired h1{width:100%;font-size:clamp(46px,23dvmin,140px);line-height:1.05}
+.ready.expired p{font-size:clamp(18px,7dvmin,36px);font-weight:800}
