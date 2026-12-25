@@ -409,7 +409,7 @@ function render(){
  switch(g.phase){
  case 'category':return categoryScreen()
  case 'ready':
- show(turnHeading(categoryScreen,false)+`<h2 class="gold">${esc(g.customCategory||g.categories[g.cat].name)}</h2><p class="center">Time limit: ${timeLimit(g.seconds)}</p>`+btn('▶ Start','begin()','cta'),'ready')
+ show('<div class="ready-info">'+turnHeading(categoryScreen,false)+`<h2 class="gold">${esc(g.customCategory||g.categories[g.cat].name)}</h2><p class="center">Time limit: ${timeLimit(g.seconds)}</p></div>`+btn('▶ Start','begin()','cta'),'ready')
  break
  case 'count':case 'live':showTurn();break
  case 'result':{
