@@ -425,7 +425,7 @@ function categoryScreen(){
  const g=game
  const choices=g.categories.flatMap((c,i)=>rules.available(g,c).length?[i]:[])
  const available=choices.map(i=>btn(esc(g.categories[i].name),`pickCategory(${i})`)).join('')
- const random=choices.length?btn('Choose random category',`pickCategory(rules.pick([${choices.join(',')}]))`,'cta'):''
+ const random=choices.length?btn('Choose random category',`pickCategory(rules.pick([${choices.join(',')}]),true)`,'cta'):''
  show(turnHeading(()=>teamList(g.round))+'<h2>Choose a category</h2>'+(available||'<p>No unused saved words remain.</p>')+random+btn('Enter Special Word','customEntry()'),'categories')
 }
 function customEntry(){
@@ -449,9 +449,10 @@ function useCustomWord(e){
  if(!game.categories.some(c=>c.name===category)||!word)return alert('Choose a category and enter a word.')
  transition('custom',category,word)
 }
-function pickCategory(i){
+function pickCategory(i,random=false){
+ game.randomCategory=random
  if(game.phase==='ready'){
-  if(game.cat===i)return render()
+  if(game.cat===i){change();return render()}
   game.phase='category'
  }
  transition('select',i)
@@ -462,7 +463,7 @@ function render(){
  switch(g.phase){
  case 'category':return categoryScreen()
  case 'ready':
- show('<div class="ready-info">'+turnHeading(categoryScreen,false)+`<h2 class="gold">${esc(g.customCategory||g.categories[g.cat].name)}</h2><p class="center">Time limit: ${timeLimit(g.seconds)}</p></div>`+btn('▶ Start','begin()','cta'),'ready')
+ show('<div class="ready-info">'+turnHeading(categoryScreen,false)+`${g.randomCategory&&!g.customCategory?'':`<h2 class="gold">${esc(g.customCategory||g.categories[g.cat].name)}</h2>`}<p class="center">Time limit: ${timeLimit(g.seconds)}</p></div>`+btn('▶ Start','begin()','cta'),'ready')
  break
  case 'count':case 'live':showTurn();break
  case 'result':return teamList()
