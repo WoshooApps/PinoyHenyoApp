@@ -465,7 +465,7 @@ function reserve(){
 function board(){
  const g=game,final=g.phase==='archived',rows=rules.scores(g)
  const time=ms=>ms===Infinity?'—':(ms/1000).toFixed(3)+'s'
- show(topbar(final?'Final results':'Leaderboard',()=>final?games(true):teamList(selectedRound))+
+ show(topbar(final?'Final results':'Leaderboard',()=>final?games(true):teamList(selectedRound),!final)+
  `<h1>${esc(g.title)}</h1><h2 class="gold">${final?'🏆 Final rankings':'Round '+(g.round||1)+' of '+g.rounds}</h2>
  <p class="center">${rules.played(g)} of ${rules.total(g)} turns completed</p>
  <table><tr><th>Rank</th><th>Team</th><th>${final?'Total time':'Avg. time'}</th></tr>${rows.map(t=>`<tr><td>${t.rank}</td><td>${esc(t.name)}<br><small>${esc(t.guesser)} &amp; ${esc(t.helper)}</small></td><td>${time(final?t.total:t.avg)}</td></tr>`).join('')}</table>
