@@ -281,7 +281,7 @@ function summary(){
  const f=main.querySelector('form'),n=main.querySelectorAll('.team').length*f.rounds.value
  f.querySelector('button[type=submit],button.cta').textContent=n?'Save game':'Save draft'
  if(!n){el.textContent='Draft · Add teams later';return}
- el.textContent=n+' turns · '+Math.ceil(n*f.seconds.value/60)+' min of turn time'
+ el.textContent=n+' turns · '+timeLimit(n*f.seconds.value)+' of turn time'
 }
 function saveGame(e){
  e.preventDefault()
@@ -339,7 +339,7 @@ function teamList(round=rules.currentRound(game)){
  (g.teams.length?'':'<p>No teams yet. Use Edit to add players.</p>')+
  g.teams.map((t,i)=>{
  const result=rules.resultFor(g,i,round)
- const label=result?(result.result==='expired'?'Time expired · ':'Played · ')+(result.ms/1000).toFixed(3)+'s':'Waiting'
+ const label=result?(result.result==='expired'?'Time expired · ':'Played · ')+elapsedTime(result.ms,result.result==='correct'):'Waiting'
  return '<section class="panel"><h2>'+esc(t.name)+'</h2><p>Guesser · '+esc(t.guesser)+'<br>Helper · '+esc(t.helper)+'</p><small>'+label+'</small>'+
  (canPlay?btn(result?'Play Again':'Play','chooseTeam('+round+','+i+')',result?'replay':''):'')+'</section>'
  }).join('')+
@@ -385,7 +385,9 @@ function transition(action,...args){
  if(completed)return showResult()
  render()
 }
-function elapsedTime(ms,correct){
+function elapsedTime(ms,correct=true){
+ if(!Number.isFinite(ms))return '—'
+ ms=Math.round(ms)
  if(correct&&ms<60000)return (ms/1000).toFixed(3)+(ms===1000?' second':' seconds')
  return timeLimit(ms/1000)
 }
@@ -463,11 +465,11 @@ function reserve(){
  if(!rules.available(game,{words:[word]}).length||!unique([...game.categories.flatMap(c=>c.words),word]))return alert('Word already assigned.')
  category.words.push(word);change();categoryScreen()
 }
-const time=ms=>ms===Infinity?'—':(ms/1000).toFixed(3)+'s'
+
 function gameDetails(g,rows=rules.scores(g)){
- return `<details><summary>Game details</summary><p>${g.rounds} ${g.rounds===1?"round":"rounds"} · ${g.seconds}s per turn</p><p>${g.categories.map(c=>esc(c.name)).join(', ')}</p>
- ${rows.map(t=>`<p>${esc(t.name)} · ${t.turns} turns · ${time(t.total)} total · ${t.canceled} canceled · ${t.expired} expired</p>`).join('')}
- ${g.log.map(a=>`<p>R${a.round} · ${esc(g.teams[a.team].name)} · ${a.customCategory?esc(a.customCategory)+' · ':''}${esc(a.word)} · ${a.result} ${a.result==='cancel'?'':time(a.ms)}</p>`).join('')}</details>`
+ return `<details><summary>Game details</summary><p>${g.rounds} ${g.rounds===1?"round":"rounds"} · ${timeLimit(g.seconds)} per turn</p><p>${g.categories.map(c=>esc(c.name)).join(', ')}</p>
+ ${rows.map(t=>`<p>${esc(t.name)} · ${t.turns} turns · ${elapsedTime(t.total)} total · ${t.canceled} canceled · ${t.expired} expired</p>`).join('')}
+ ${g.log.map(a=>`<p>R${a.round} · ${esc(g.teams[a.team].name)} · ${a.customCategory?esc(a.customCategory)+' · ':''}${esc(a.word)} · ${a.result} ${a.result==='cancel'?'':elapsedTime(a.ms,a.result==='correct')}</p>`).join('')}</details>`
 }
 function board(){
  const g=game,final=g.phase==='archived',rows=rules.scores(g)
@@ -475,10 +477,10 @@ function board(){
  show(topbar(final?'Final results':'Leaderboard',()=>final?games(true):teamList(selectedRound),!final)+
  `<h1>${esc(g.title)}</h1>${final||g.rounds>1?`<h2 class="gold">${final?'🏆 Final rankings':'Round '+(g.round||1)+' of '+g.rounds}</h2>`:''}
  <p class="center">${rules.played(g)} of ${rules.total(g)} turns completed</p>
- <table><tr><th>Rank</th><th>Team</th><th>${g.rounds===1?'Time':final?'Total time':'Avg. time'}</th></tr>${rows.map(t=>`<tr><td>${t.rank}</td><td>${esc(t.name)}<br><small>${esc(t.guesser)} &amp; ${esc(t.helper)}</small></td><td>${time(final?t.total:t.avg)}</td></tr>`).join('')}</table>
+ <table><tr><th>Rank</th><th>Team</th><th>${g.rounds===1?'Time':final?'Total time':'Avg. time'}</th></tr>${rows.map(t=>`<tr><td>${t.rank}</td><td>${esc(t.name)}<br><small>${esc(t.guesser)} &amp; ${esc(t.helper)}</small></td><td>${elapsedTime(final?t.total:t.avg)}</td></tr>`).join('')}</table>
 
  ${!final&&admin()&&g.phase==='board'&&rules.played(g)===rules.total(g)?btn('Finish game','finishGame()'):''}
- ${final?`<small class="center">Lowest total time wins. Timeouts count as ${g.seconds}s.</small>`:''}
+ ${final?`<small class="center">Lowest total time wins. Timeouts count as ${timeLimit(g.seconds)}.</small>`:''}
  ${final?gameDetails(g,rows):''}<p class="status">${status()}</p>`,'standings')
 }
 let countdownAudio,lastCue
@@ -515,6 +517,9 @@ function begin(){
  prepareCountdown()
  transition('start',Date.now())
 }
+function clockText(n){
+ return String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0')
+}
 function showTurn(){
  backTarget=()=>{}
  const g=game
@@ -525,7 +530,7 @@ function showTurn(){
  const left=Math.ceil((g.at-Date.now())/1000)
  if(left<=0){countdownCue(0);return transition('reveal',Date.now())}
  countdownCue(left)
- main.firstChild.textContent=left
+ main.firstChild.textContent=left>=60?clockText(left):left
  }
  timer=setInterval(tick,60);tick();return
  }
@@ -546,7 +551,7 @@ function showTurn(){
  const tick=()=>{
  const n=Math.ceil((g.deadline-Date.now())/1000)
  if(n<=0)return transition('finish','expired',Date.now())
- main.querySelector('output').textContent=String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0')
+ main.querySelector('output').textContent=clockText(n)
  }
  timer=setInterval(tick,80);tick()
  if(!wake)navigator.wakeLock?.request('screen').then(lock=>{if(game?.phase==='live')wake=lock;else lock.release()}).catch(()=>{})
