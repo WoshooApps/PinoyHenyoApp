@@ -344,6 +344,7 @@ function teamList(round=rules.currentRound(game)){
  return '<section class="panel"><h2>'+esc(t.name)+'</h2><p>Guesser · '+esc(t.guesser)+'<br>Helper · '+esc(t.helper)+'</p><small>'+label+'</small>'+
  (canPlay?btn(result?'Play Again':'Play','chooseTeam('+round+','+i+')',result?'replay':''):'')+'</section>'
  }).join('')+
+ gameDetails(g)+
  (canPlay&&complete?btn('Finish game','finishGame()'):'')+
  (canPlay?'<small class="center">'+(waiting?'Random selection includes only teams waiting this round.':'All teams have played. Random selection will offer a replay.')+'</small>'+btn('Choose random team','chooseTeam('+round+')','cta'):''),'picker')
 }
@@ -462,19 +463,23 @@ function reserve(){
  if(!rules.available(game,{words:[word]}).length||!unique([...game.categories.flatMap(c=>c.words),word]))return alert('Word already assigned.')
  category.words.push(word);change();categoryScreen()
 }
+const time=ms=>ms===Infinity?'—':(ms/1000).toFixed(3)+'s'
+function gameDetails(g,rows=rules.scores(g)){
+ return `<details><summary>Game details</summary><p>${g.rounds} ${g.rounds===1?"round":"rounds"} · ${g.seconds}s per turn</p><p>${g.categories.map(c=>esc(c.name)).join(', ')}</p>
+ ${rows.map(t=>`<p>${esc(t.name)} · ${t.turns} turns · ${time(t.total)} total · ${t.canceled} canceled · ${t.expired} expired</p>`).join('')}
+ ${g.log.map(a=>`<p>R${a.round} · ${esc(g.teams[a.team].name)} · ${a.customCategory?esc(a.customCategory)+' · ':''}${esc(a.word)} · ${a.result} ${a.result==='cancel'?'':time(a.ms)}</p>`).join('')}</details>`
+}
 function board(){
  const g=game,final=g.phase==='archived',rows=rules.scores(g)
- const time=ms=>ms===Infinity?'—':(ms/1000).toFixed(3)+'s'
+
  show(topbar(final?'Final results':'Leaderboard',()=>final?games(true):teamList(selectedRound),!final)+
- `<h1>${esc(g.title)}</h1><h2 class="gold">${final?'🏆 Final rankings':'Round '+(g.round||1)+' of '+g.rounds}</h2>
+ `<h1>${esc(g.title)}</h1>${final||g.rounds>1?`<h2 class="gold">${final?'🏆 Final rankings':'Round '+(g.round||1)+' of '+g.rounds}</h2>`:''}
  <p class="center">${rules.played(g)} of ${rules.total(g)} turns completed</p>
- <table><tr><th>Rank</th><th>Team</th><th>${final?'Total time':'Avg. time'}</th></tr>${rows.map(t=>`<tr><td>${t.rank}</td><td>${esc(t.name)}<br><small>${esc(t.guesser)} &amp; ${esc(t.helper)}</small></td><td>${time(final?t.total:t.avg)}</td></tr>`).join('')}</table>
- ${!final?btn(admin()?'Choose team':'View teams','teamList()','cta'):''}
+ <table><tr><th>Rank</th><th>Team</th><th>${g.rounds===1?'Time':final?'Total time':'Avg. time'}</th></tr>${rows.map(t=>`<tr><td>${t.rank}</td><td>${esc(t.name)}<br><small>${esc(t.guesser)} &amp; ${esc(t.helper)}</small></td><td>${time(final?t.total:t.avg)}</td></tr>`).join('')}</table>
+
  ${!final&&admin()&&g.phase==='board'&&rules.played(g)===rules.total(g)?btn('Finish game','finishGame()'):''}
- <small class="center">${final?'Lowest total time wins.':'Fastest average first · Unplayed teams are unranked.'} Timeouts count as ${g.seconds}s.</small>
- <details><summary>Game details</summary><p>${g.rounds} ${g.rounds===1?"round":"rounds"} · ${g.seconds}s per turn</p><p>${g.categories.map(c=>esc(c.name)).join(', ')}</p>
- ${rows.map(t=>`<p>${esc(t.name)} · ${t.turns} turns · ${time(t.total)} total · ${t.canceled} canceled · ${t.expired} expired</p>`).join('')}
- ${g.log.map(a=>`<p>R${a.round} · ${esc(g.teams[a.team].name)} · ${a.customCategory?esc(a.customCategory)+' · ':''}${esc(a.word)} · ${a.result} ${a.result==='cancel'?'':time(a.ms)}</p>`).join('')}</details><p class="status">${status()}</p>`,'standings')
+ ${final?`<small class="center">Lowest total time wins. Timeouts count as ${g.seconds}s.</small>`:''}
+ ${final?gameDetails(g,rows):''}<p class="status">${status()}</p>`,'standings')
 }
 let countdownAudio,lastCue
 function countdownEnabled(){return localStorage.getItem('henyo-countdown')!=='off'}
