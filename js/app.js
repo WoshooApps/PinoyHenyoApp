@@ -153,9 +153,9 @@ function show(html,cls=''){
  if(backTarget)guardHistory()
  else if(window.history?.state?.henyo)window.history.back()
 }
-function topbar(title,parent=home,compact=false){
+function topbar(title,parent=home,compact=false,actions=''){
  backTarget=parent
- if(compact)return `<header class="nav">${btn('‹ Back','navigate()')}<b>${title}</b></header>`
+ if(compact)return `<header class="nav">${btn('‹ Back','navigate()')}<b>${title}</b>${actions}</header>`
  return `<header class="nav">${btn('‹ Back','navigate()')}<b>${title}</b>${teamsButton()}${editButton()}<button type="button" aria-label="Home" onclick="navigate(true)"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M2 11 12 2l10 9M5 9v12h5v-7h4v7h5V9"/></svg></button></header>`
 }
 function home(){
@@ -332,7 +332,7 @@ function teamList(round=rules.currentRound(game)){
  const canPlay=admin()&&!pending&&g.teams.length
  const waiting=g.teams.some((_,i)=>!rules.resultFor(g,i,round))
  selectedRound=round
- show(topbar('View Game',()=>games(false))+'<h1>'+esc(g.title)+'</h1>'+
+ show(topbar('View Game',()=>games(false),true,editButton())+'<h1>'+esc(g.title)+'</h1>'+
  (limit>1?'<label>Round<select onchange="teamList(+this.value)">'+Array.from({length:limit},(_,i)=>'<option value="'+(i+1)+'" '+(round===i+1?'selected':'')+'>Round '+(i+1)+' of '+g.rounds+'</option>').join('')+'</select></label>':'<h2>Round '+round+' of '+g.rounds+'</h2>')+
  (admin()&&pending?btn('Resume turn','render()','cta'):'')+
  (g.log.length?btn('Leaderboard','board()'):'')+
