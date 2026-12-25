@@ -356,7 +356,7 @@ function chooseTeam(round,i=rules.randomTeam(game,round)){
   dialog.className='replay-modal'
   dialog.setAttribute('aria-labelledby','replay-title')
   dialog.innerHTML=`<h2 id="replay-title">Play Again?</h2>
-   <p>${esc(game.teams[i].name)} · Round ${round}</p>
+   <p>${esc(game.teams[i].name)}${game.rounds>1?' · Round '+round:''}</p>
    <strong>${elapsedTime(prior.ms,prior.result==='correct')}</strong>
    <p>The new time will replace this result when the replay finishes.</p>
    <form method="dialog" class="row"><button autofocus value="cancel">Cancel</button><button class="replay" value="play">Play Again</button></form>`
