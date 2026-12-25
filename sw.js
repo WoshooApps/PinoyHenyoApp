@@ -1,8 +1,8 @@
-const cacheName='henyo-v18'
+const cacheName='henyo-v19'
 const assets=['./','./index.html','./css/style.css','./js/config.js','./js/engine.js','./js/app.js','./assets/images/logo.png','./manifest.webmanifest','./assets/icons/icon.png']
 if(['localhost','127.0.0.1'].includes(location.hostname))assets.push('./sample.json')
 self.oninstall=e=>e.waitUntil(caches.open(cacheName).then(c=>c.addAll(assets)).then(()=>self.skipWaiting()))
-self.onactivate=e=>e.waitUntil(Promise.all(['henyo-v1','henyo-v2','henyo-v3','henyo-v4','henyo-v5','henyo-v6','henyo-v7','henyo-v8','henyo-v9','henyo-v10','henyo-v11','henyo-v12','henyo-v13','henyo-v14','henyo-v15','henyo-v16','henyo-v17'].map(name=>caches.delete(name))).then(()=>self.clients.claim()))
+self.onactivate=e=>e.waitUntil(Promise.all(['henyo-v1','henyo-v2','henyo-v3','henyo-v4','henyo-v5','henyo-v6','henyo-v7','henyo-v8','henyo-v9','henyo-v10','henyo-v11','henyo-v12','henyo-v13','henyo-v14','henyo-v15','henyo-v16','henyo-v17','henyo-v18'].map(name=>caches.delete(name))).then(()=>self.clients.claim()))
 self.onfetch=e=>{
  const r=e.request
  if(r.method!=='GET'||!r.url.startsWith(self.registration.scope))return

@@ -419,7 +419,7 @@ function render(){
  const category=last.customCategory||g.categories[last.cat]?.name
  show(`<div class="ready-info"><header><strong>Time expired</strong><strong>${esc(t.name)}</strong></header>
  <p class="center gold">${esc(category)}</p><h1>${esc(last.word.toUpperCase())}</h1>
- <p class="center">The team didn’t guess the word.</p></div>`+btn('OK',"transition('acknowledge',true)",'cta'),'ready expired')
+ <p class="center">Elapsed time: ${timeLimit(last.ms/1000)}</p></div>`+btn('OK',"transition('acknowledge',true)",'cta'),'ready expired')
  break
  }
  show(`<div class="hero gold">✓ Correct!</div><h1>${esc(last.word)}</h1><p class="center">${esc(t.name)} · ${(last.ms/1000).toFixed(3)} seconds</p>`+btn('OK',"transition('acknowledge',true)",'cta')+teamsButton()+editButton())
