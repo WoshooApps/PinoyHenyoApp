@@ -70,3 +70,8 @@ body.sideways{overflow:hidden}
 @media(orientation:portrait){
  .sideways .roster{width:min(440px,92dvh);max-width:92dvh;max-height:86dvw;position:fixed;inset:50% auto auto 50%;margin:0;transform:translate(-50%,-50%) rotate(90deg)}
 }
+.nav{gap:6px;flex-wrap:wrap}
+.nav b{flex:1;text-align:center;min-width:80px}
+.nav button{min-height:44px;white-space:nowrap;padding:8px 5px;color:var(--ice)}
+.nav button[aria-label="Home"]{display:grid;place-items:center;width:40px}
+@media(max-width:420px){.nav{font-size:14px;gap:3px}.nav button{padding-inline:3px}}

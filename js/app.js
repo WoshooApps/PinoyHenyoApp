@@ -59,6 +59,7 @@ function signOut(){
  localStorage.removeItem(key);state=null;game=null;conflict=false;login()
 }
 function login(){
+ backTarget=null
  show(logo+'<h1>Tara, laro tayo!</h1>'+(!config.clientId||!config.endpoint?'<p class="center">Private access is awaiting Google setup.</p>':btn('Sign in with Google','authorize()','cta'))+'<p class="center">🔒 Pre-registered family accounts only</p>')
 }
 function authorize(){
@@ -92,7 +93,7 @@ async function reloadCloud(){
 async function users(){
  try{
  const {users}=await request({token:state.token,list:true})
- show(topbar('Users')+users.map(u=>`<p>${esc(u.name)} · ${esc(u.role)} · ${esc(u.status)}<br>${esc(u.email)}</p>`).join('')+
+ show(topbar('Users',account)+users.map(u=>`<p>${esc(u.name)} · ${esc(u.role)} · ${esc(u.status)}<br>${esc(u.email)}</p>`).join('')+
  `<form onsubmit="updateUser(event)">${field('Google account','email','','email')}${field('Display name','name')}<select name="role"><option>Player</option><option>Admin</option><option>Superadmin</option></select><select name="status"><option>Active</option><option>Disabled</option></select><button class="cta">Add or update</button></form>`)
  }catch(e){alert(e.message)}
 }
@@ -113,6 +114,34 @@ function setLandscape(active){
   else orientation.unlock()
  }catch{} // Orientation APIs may be restricted in embedded browsers.
 }
+let backTarget=null,initialFields='',selectedRound
+function formSnapshot(){
+ return JSON.stringify(Array.from(main.querySelectorAll('form input,form textarea,form select'),el=>
+  [el.name,el.type==='checkbox'?el.checked:el.value]))
+}
+function dirty(){return initialFields!==''&&initialFields!==formSnapshot()}
+function navigate(toHome=false){
+ const dialog=main.querySelector('dialog[open]')
+ if(dialog)return dialog.close()
+ if(!backTarget||main.classList.contains('play')||main.classList.contains('countdown'))return
+ if(dirty()&&!confirm('Discard unsaved changes?'))return
+ if(toHome)home()
+ else backTarget()
+}
+// Keep a single same-document entry for browser Back. Never restore stale game snapshots.
+function guardHistory(){
+ if(backTarget&&window.history&&!window.history.state?.henyo){
+  try{window.history.pushState({henyo:true},'')}catch{}
+ }
+}
+window.onpopstate=()=>{
+ if(!backTarget)return
+ navigate()
+ guardHistory()
+}
+window.onbeforeunload=e=>{
+ if(dirty()){e.preventDefault();e.returnValue=true}
+}
 function show(html,cls=''){
  clearInterval(timer)
  const sideways=cls==='ready'||cls==='countdown'||cls.startsWith('play ')
@@ -120,9 +149,16 @@ function show(html,cls=''){
  document.body.classList.toggle('sideways',sideways)
  if(cls!=='play Stage'&&!cls.startsWith('play ')){wake?.release();wake=null}
  main.className=cls;main.innerHTML=html;scrollTo(0,0)
+ initialFields=formSnapshot()
+ if(backTarget)guardHistory()
+ else if(window.history?.state?.henyo)window.history.back()
 }
-const topbar=title=>`<header>${btn('‹ Home','home()')}<b>${title}</b>${teamsButton()}${editButton()}</header>`
+function topbar(title,parent=home){
+ backTarget=parent
+ return `<header class="nav">${btn('‹ Back','navigate()')}<b>${title}</b>${teamsButton()}${editButton()}<button type="button" aria-label="Home" onclick="navigate(true)"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M2 11 12 2l10 9M5 9v12h5v-7h4v7h5V9"/></svg></button></header>`
+}
 function home(){
+ backTarget=null
  game=null
  const active=state.db.games.filter(g=>g.phase!=='archived')
  show(`<header>${btn('Hi, '+esc(state.user.name)+'!','account()')}${admin()?btn('⚙ Settings','settings()'):''}</header>${logo}
@@ -133,6 +169,7 @@ function help(){
  show(topbar('How to play')+`<h1>Oo, Hindi, Pwede</h1><p>Choose a pair or pick randomly from teams still waiting each round. A replay replaces that round’s time when it finishes. Choose a category, then hold the phone sideways against the guesser’s forehead.</p><p>The game master taps Start. Ask questions or guess aloud. The helper can only say Oo, Hindi or Pwede. No gestures or extra clues.</p><p>Tap Correct to stop the clock. Cancel replaces the word and restarts the same turn without a penalty. Timeouts use the full turn limit. Lowest combined time wins. Live standings use average time until everyone has played. Equal times share a rank.</p>`)
 }
 function games(history){
+ game=null
  show(topbar(history?'Game history':'Games')+state.db.games.map((g,i)=>(g.phase==='archived')===history?`<section class="panel"><h2>${esc(g.title)}</h2><small>${new Date(g.completed||g.created).toLocaleDateString()} · ${g.teams.length} ${g.teams.length===1?"team":"teams"} · ${g.rounds} ${g.rounds===1?"round":"rounds"} · ${g.phase==='draft'?(g.teams.length?'Ready':'Draft · Teams pending'):history?'Final':'In progress'}</small>
  ${btn(history?'View results':'View Game','openGame('+i+')')}
  ${admin()&&!history?btn(g.teams.length?'Edit game':'Edit draft · Add teams','edit('+i+')',g.teams.length?'sub':'cta'):''}</section>`:'').join('')+(!state.db.games.some(g=>(g.phase==='archived')===history)?'<p>No games yet.</p>':''))
@@ -204,13 +241,24 @@ function edit(i=-1){
  if(!admin()||target?.phase==='archived')return
  const timed=['count','live'].includes(target?.phase)
  if(timed&&!confirm('The clock will keep running. Edit this game?'))return
+ const origin=main.className,fromGame=game?.id,round=selectedRound
+ const returnFromEdit=()=>{
+  if(!target)return home()
+  if(!fromGame)return games(false)
+  game=state.db.games.find(g=>g.id===fromGame)
+  if(!game)return games(false)
+  if(origin==='picker')return teamList(round)
+  if(origin==='standings')return board()
+  if(origin==='categories')return categoryScreen()
+  render()
+ }
  game=null
  draft=target
  const active=draft&&draft.phase!=='draft'
  const fixedTime=timed||draft?.log.some(a=>a.result==='expired')
  const saved=draft?.categories||[]
  const rest=state.db.categories.filter(c=>!c.disabled&&!saved.some(d=>d.name===c.name)).map(c=>({...c,words:c.words.filter(w=>!w.startsWith('~'))}))
- show((active?'<header>'+btn('Back to game','openGame('+i+')')+'<b>Edit game</b></header>':topbar('Game setup'))+
+ show(topbar(active?'Edit game':'Game setup',returnFromEdit)+
  (timed?'<p class="gold">The clock is running. Keep the current word in the game.</p>':'')+`<form onsubmit="saveGame(event)">
  ${field('Game / event title','title',draft?.title||'','text','placeholder="Year End Party 2026"')}
  <h2>Categories & words</h2><small>Expand to add or remove words for this game only.</small>
@@ -270,6 +318,7 @@ function saveGame(e){
 }
 function openGame(i){
  game=state.db.games[i]
+ selectedRound=undefined
  if(game.phase==='archived')return board()
  teamList()
 }
@@ -279,7 +328,8 @@ function teamList(round=rules.currentRound(game)){
  const complete=rules.played(g)===rules.total(g)&&g.teams.length>0
  const canPlay=admin()&&!pending&&g.teams.length
  const waiting=g.teams.some((_,i)=>!rules.resultFor(g,i,round))
- show(topbar('View Game')+'<h1>'+esc(g.title)+'</h1>'+
+ selectedRound=round
+ show(topbar('View Game',()=>games(false))+'<h1>'+esc(g.title)+'</h1>'+
  (limit>1?'<label>Round<select onchange="teamList(+this.value)">'+Array.from({length:limit},(_,i)=>'<option value="'+(i+1)+'" '+(round===i+1?'selected':'')+'>Round '+(i+1)+' of '+g.rounds+'</option>').join('')+'</select></label>':'<h2>Round '+round+' of '+g.rounds+'</h2>')+
  (admin()&&pending?btn(g.phase==='result'?'View turn result':'Resume turn','render()','cta'):'')+
  (g.log.length?btn('Leaderboard','board()'):'')+
@@ -307,23 +357,38 @@ function finishGame(){
  change();board()
 }
 function transition(action,...args){
+ if(action==='acknowledge')selectedRound=undefined
  rules[action](game,...args)
  change();render()
+}
+function turnHeading(parent){
+ const g=game,t=g.teams[g.team]
+ return topbar('Round '+g.round+' of '+g.rounds,parent)+`<h1>${esc(t.name)}</h1><p class="center">${esc(t.guesser)} guesses · ${esc(t.helper)} helps</p>`
+}
+function categoryScreen(){
+ const g=game
+ const available=g.categories.map((c,i)=>rules.available(g,c).length?btn(esc(c.name),`pickCategory(${i})`):'').join('')
+ show(turnHeading(()=>teamList(g.round))+'<h2>Choose a category</h2>'+(available||'<p>All words used. Add a new category word to continue.</p>')+btn('Add reserve word','reserve()','sub'),'categories')
+}
+function pickCategory(i){
+ if(game.phase==='ready'){
+  if(game.cat===i)return render()
+  game.phase='category'
+ }
+ transition('select',i)
 }
 function render(){
  if(game.phase==='draft')return teamList()
  const g=game,t=g.teams[g.team]
- const heading=topbar('Round '+g.round+' of '+g.rounds)+`<h1>${esc(t.name)}</h1><p class="center">${esc(t.guesser)} guesses · ${esc(t.helper)} helps</p>`
+ const heading=turnHeading(categoryScreen)
  switch(g.phase){
- case 'category':{
- const available=g.categories.map((c,i)=>rules.available(g,c).length?btn(esc(c.name),`transition('select',${i})`):'').join('')
- show(heading+'<h2>Choose a category</h2>'+(available||'<p>All words used. Add a new category word to continue.</p>')+btn('Add reserve word','reserve()','sub')+btn('Change team','teamList(game.round)'))
- break}
+ case 'category':return categoryScreen()
  case 'ready':
  show(heading+`<h2 class="gold">${esc(g.categories[g.cat].name)}</h2><p class="center">${g.seconds} seconds · ${g.countdown}s countdown</p><p class="center">Hold the phone sideways against the guesser’s forehead.</p>`+btn('▶ Start','begin()','cta'),'ready')
  break
  case 'count':case 'live':showTurn();break
  case 'result':{
+ backTarget=()=>transition('acknowledge',true)
  const last=g.log.at(-1)
  show(`<div class="hero gold">${last.result==='correct'?'✓ Correct!':'Time expired'}</div><h1>${esc(last.word)}</h1><p class="center">${esc(t.name)} · ${(last.ms/1000).toFixed(3)} seconds</p>`+btn('OK',"transition('acknowledge',true)",'cta')+teamsButton()+editButton())
  break}
@@ -335,12 +400,12 @@ function reserve(){
  const word=prompt('New unused word for '+category.name)?.trim()
  if(!word)return
  if(!rules.available(game,{words:[word]}).length||!unique([...game.categories.flatMap(c=>c.words),word]))return alert('Word already assigned.')
- category.words.push(word);change();render()
+ category.words.push(word);change();categoryScreen()
 }
 function board(){
  const g=game,final=g.phase==='archived',rows=rules.scores(g)
  const time=ms=>ms===Infinity?'—':(ms/1000).toFixed(3)+'s'
- show(topbar(final?'Final results':'Leaderboard')+
+ show(topbar(final?'Final results':'Leaderboard',()=>final?games(true):teamList(selectedRound))+
  `<h1>${esc(g.title)}</h1><h2 class="gold">${final?'🏆 Final rankings':'Round '+(g.round||1)+' of '+g.rounds}</h2>
  <p class="center">${rules.played(g)} of ${rules.total(g)} turns completed</p>
  <table><tr><th>Rank</th><th>Team</th><th>${final?'Total time':'Avg. time'}</th></tr>${rows.map(t=>`<tr><td>${t.rank}</td><td>${esc(t.name)}<br><small>${esc(t.guesser)} &amp; ${esc(t.helper)}</small></td><td>${time(final?t.total:t.avg)}</td></tr>`).join('')}</table>
@@ -349,7 +414,7 @@ function board(){
  <small class="center">${final?'Lowest total time wins.':'Fastest average first · Unplayed teams are unranked.'} Timeouts count as ${g.seconds}s.</small>
  <details><summary>Game details</summary><p>${g.rounds} ${g.rounds===1?"round":"rounds"} · ${g.seconds}s per turn</p><p>${g.categories.map(c=>esc(c.name)).join(', ')}</p>
  ${rows.map(t=>`<p>${esc(t.name)} · ${t.turns} turns · ${time(t.total)} total · ${t.canceled} canceled · ${t.expired} expired</p>`).join('')}
- ${g.log.map(a=>`<p>R${a.round} · ${esc(g.teams[a.team].name)} · ${esc(a.word)} · ${a.result} ${a.result==='cancel'?'':time(a.ms)}</p>`).join('')}</details><p class="status">${status()}</p>`)
+ ${g.log.map(a=>`<p>R${a.round} · ${esc(g.teams[a.team].name)} · ${esc(a.word)} · ${a.result} ${a.result==='cancel'?'':time(a.ms)}</p>`).join('')}</details><p class="status">${status()}</p>`,'standings')
 }
 function begin(){
  transition('start',Date.now())
@@ -371,6 +436,7 @@ function wordPieces(text,fits){
  return parts
 }
 function showTurn(){
+ backTarget=()=>{}
  const g=game
  if(g.phase==='live'&&Date.now()>=g.deadline)return transition('finish','expired',Date.now())
  if(g.phase==='count'){
