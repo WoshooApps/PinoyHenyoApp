@@ -380,20 +380,23 @@ function timeLimit(seconds){
 }
 function turnHeading(parent,showPlayers=true){
  const g=game,t=g.teams[g.team]
- return topbar(!showPlayers&&g.rounds===1?'':'Round '+g.round+' of '+g.rounds,parent,true)+`<h1>${esc(t.name)}</h1>`+(showPlayers?`<p class="center">${esc(t.guesser)} · ${esc(t.helper)}</p>`:'')
+ return topbar(g.rounds===1?'':'Round '+g.round+' of '+g.rounds,parent,true)+`<h1>${esc(t.name)}</h1>`+(showPlayers?`<p class="center">${esc(t.guesser)} · ${esc(t.helper)}</p>`:'')
 }
 function categoryScreen(){
  const g=game
  const available=g.categories.map((c,i)=>rules.available(g,c).length?btn(esc(c.name),`pickCategory(${i})`):'').join('')
- show(turnHeading(()=>teamList(g.round))+'<h2>Choose a category</h2>'+(available||'<p>No unused saved words remain.</p>')+btn('Add reserve word','reserve()','sub')+btn('Enter category &amp; word','customEntry()','cta'),'categories')
+ show(turnHeading(()=>teamList(g.round))+'<h2>Choose a category</h2>'+(available||'<p>No unused saved words remain.</p>')+btn('Add reserve word','reserve()','sub')+btn('Enter Special Word','customEntry()','cta'),'categories')
 }
 function customEntry(){
  if(!admin()||!['category','ready'].includes(game.phase))return
+ const selected=game.categories.length===1?game.categories[0].name:game.categories.find(c=>c.name===game.customCategory)?.name
  show(topbar('One-time word',categoryScreen,true)+
  '<h1>'+esc(game.teams[game.team].name)+'</h1>'+
  '<p>Pass the phone to someone who isn’t guessing. The word will be hidden on Ready and recorded in turn history only.</p>'+
  '<form autocomplete="off" onsubmit="useCustomWord(event)">'+
- field('Category','category',game.customCategory||'')+
+ '<label>Category<select required name="category"><option value="" disabled '+(selected?'':'selected')+'>Choose a category</option>'+
+ game.categories.map(c=>`<option value="${esc(c.name)}" ${c.name===selected?'selected':''}>${esc(c.name)}</option>`).join('')+
+ '</select></label>'+
  field('Secret word or phrase','answer','','text','autocomplete="off" autocorrect="off" spellcheck="false"')+
  '<button class="cta">Use for this turn</button></form>')
 }
@@ -402,7 +405,7 @@ function useCustomWord(e){
  if(!admin()||!['category','ready'].includes(game.phase))return
  const fields=e.target.elements
  const category=fields.category.value.trim(),word=fields.answer.value.trim()
- if(!category||!word)return alert('Enter both a category and a word.')
+ if(!game.categories.some(c=>c.name===category)||!word)return alert('Choose a category and enter a word.')
  transition('custom',category,word)
 }
 function pickCategory(i){
