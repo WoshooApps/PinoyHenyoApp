@@ -334,9 +334,8 @@ function teamList(round=rules.currentRound(game)){
  const waiting=g.teams.some((_,i)=>!rules.resultFor(g,i,round))
  selectedRound=round
  show(topbar('View Game',()=>games(false),true,editButton())+'<h1>'+esc(g.title)+'</h1>'+
- (limit>1?'<label>Round<select onchange="teamList(+this.value)">'+Array.from({length:limit},(_,i)=>'<option value="'+(i+1)+'" '+(round===i+1?'selected':'')+'>Round '+(i+1)+' of '+g.rounds+'</option>').join('')+'</select></label>':'<h2>Round '+round+' of '+g.rounds+'</h2>')+
+ (g.rounds===1?'':limit>1?'<label>Round<select onchange="teamList(+this.value)">'+Array.from({length:limit},(_,i)=>'<option value="'+(i+1)+'" '+(round===i+1?'selected':'')+'>Round '+(i+1)+' of '+g.rounds+'</option>').join('')+'</select></label>':'<h2>Round '+round+' of '+g.rounds+'</h2>')+
  (admin()&&pending?btn('Resume turn','prepareCountdown();render()','cta'):'')+
- (g.log.length?btn('Leaderboard','board()'):'')+
  (g.teams.length?'':'<p>No teams yet. Use Edit to add players.</p>')+
  g.teams.map((t,i)=>{
  const result=rules.resultFor(g,i,round)
@@ -344,9 +343,10 @@ function teamList(round=rules.currentRound(game)){
  return '<section class="panel"><h2>'+esc(t.name)+'</h2><p>Guesser · '+esc(t.guesser)+'<br>Helper · '+esc(t.helper)+'</p><small>'+label+'</small>'+
  (canPlay?btn(result?'Play Again':'Play','chooseTeam('+round+','+i+')',result?'replay':''):'')+'</section>'
  }).join('')+
- gameDetails(g)+
  (canPlay&&complete?btn('Finish game','finishGame()'):'')+
- (canPlay?'<small class="center">'+(waiting?'Random selection includes only teams waiting this round.':'All teams have played. Random selection will offer a replay.')+'</small>'+btn('Choose random team','chooseTeam('+round+')','cta'):''),'picker')
+ (canPlay?'<small class="center">'+(waiting?'Random selection includes only teams waiting this round.':'All teams have played. Random selection will offer a replay.')+'</small>'+btn('Choose random team','chooseTeam('+round+')','cta'):'')+
+ (g.log.length?btn('Leaderboard','board()'):'')+
+ gameDetails(g),'picker')
 }
 function chooseTeam(round,i=rules.randomTeam(game,round)){
  if(!admin())return
