@@ -167,7 +167,7 @@ function home(){
  <div class="menu">${admin()?btn('📚 Categories & words','library()'):''}${btn('🏆 Game history','games(true)')}${btn('💬 How to play','help()')}${btn('⚙ Account & sync','account()')}</div><p class="status">${status()}</p>`)
 }
 function help(){
- show(topbar('How to play')+`<h1>Oo, Hindi, Pwede</h1><p>Choose a pair or pick randomly from teams still waiting each round. A replay replaces that round’s time when it finishes. Choose a category, then hold the phone sideways against the guesser’s forehead.</p><p>The game master taps Start. Ask questions or guess aloud. The helper can only say Oo, Hindi or Pwede. No gestures or extra clues.</p><p>Tap Correct to stop the clock. Cancel replaces the word and restarts the same turn without a penalty. Timeouts use the full turn limit. Lowest combined time wins. Live standings use average time until everyone has played. Equal times share a rank.</p>`)
+ show(topbar('How to play')+`<h1>Oo, Hindi, Pwede</h1><p>Choose a pair or pick randomly from teams still waiting each round. A replay replaces that round’s time when it finishes. Choose a category, then hold the phone sideways against the guesser’s forehead.</p><p>The game master taps Start. Ask questions or guess aloud. The helper can only say Oo, Hindi or Pwede. No gestures or extra clues.</p><p>Tap Correct to stop the clock. Cancel replaces a saved word without a penalty. For a one-time word, Cancel returns to category selection for the same team. Timeouts use the full turn limit. Lowest combined time wins. Live standings use average time until everyone has played. Equal times share a rank.</p>`)
 }
 function games(history){
  game=null
@@ -376,7 +376,25 @@ function turnHeading(parent,showPlayers=true){
 function categoryScreen(){
  const g=game
  const available=g.categories.map((c,i)=>rules.available(g,c).length?btn(esc(c.name),`pickCategory(${i})`):'').join('')
- show(turnHeading(()=>teamList(g.round))+'<h2>Choose a category</h2>'+(available||'<p>All words used. Add a new category word to continue.</p>')+btn('Add reserve word','reserve()','sub'),'categories')
+ show(turnHeading(()=>teamList(g.round))+'<h2>Choose a category</h2>'+btn('Enter category &amp; word','customEntry()','cta')+(available||'<p>No unused saved words remain.</p>')+btn('Add reserve word','reserve()','sub'),'categories')
+}
+function customEntry(){
+ if(!admin()||!['category','ready'].includes(game.phase))return
+ show(topbar('One-time word',categoryScreen,true)+
+ '<h1>'+esc(game.teams[game.team].name)+'</h1>'+
+ '<p>Pass the phone to someone who isn’t guessing. The word will be hidden on Ready and recorded in turn history only.</p>'+
+ '<form autocomplete="off" onsubmit="useCustomWord(event)">'+
+ field('Category','category',game.customCategory||'')+
+ field('Secret word or phrase','answer','','text','autocomplete="off" autocorrect="off" spellcheck="false"')+
+ '<button class="cta">Use for this turn</button></form>')
+}
+function useCustomWord(e){
+ e.preventDefault()
+ if(!admin()||!['category','ready'].includes(game.phase))return
+ const fields=e.target.elements
+ const category=fields.category.value.trim(),word=fields.answer.value.trim()
+ if(!category||!word)return alert('Enter both a category and a word.')
+ transition('custom',category,word)
 }
 function pickCategory(i){
  if(game.phase==='ready'){
@@ -391,7 +409,7 @@ function render(){
  switch(g.phase){
  case 'category':return categoryScreen()
  case 'ready':
- show(turnHeading(categoryScreen,false)+`<h2 class="gold">${esc(g.categories[g.cat].name)}</h2><p class="center">Time limit: ${timeLimit(g.seconds)}</p>`+btn('▶ Start','begin()','cta'),'ready')
+ show(turnHeading(categoryScreen,false)+`<h2 class="gold">${esc(g.customCategory||g.categories[g.cat].name)}</h2><p class="center">Time limit: ${timeLimit(g.seconds)}</p>`+btn('▶ Start','begin()','cta'),'ready')
  break
  case 'count':case 'live':showTurn();break
  case 'result':{
@@ -421,7 +439,7 @@ function board(){
  <small class="center">${final?'Lowest total time wins.':'Fastest average first · Unplayed teams are unranked.'} Timeouts count as ${g.seconds}s.</small>
  <details><summary>Game details</summary><p>${g.rounds} ${g.rounds===1?"round":"rounds"} · ${g.seconds}s per turn</p><p>${g.categories.map(c=>esc(c.name)).join(', ')}</p>
  ${rows.map(t=>`<p>${esc(t.name)} · ${t.turns} turns · ${time(t.total)} total · ${t.canceled} canceled · ${t.expired} expired</p>`).join('')}
- ${g.log.map(a=>`<p>R${a.round} · ${esc(g.teams[a.team].name)} · ${esc(a.word)} · ${a.result} ${a.result==='cancel'?'':time(a.ms)}</p>`).join('')}</details><p class="status">${status()}</p>`,'standings')
+ ${g.log.map(a=>`<p>R${a.round} · ${esc(g.teams[a.team].name)} · ${a.customCategory?esc(a.customCategory)+' · ':''}${esc(a.word)} · ${a.result} ${a.result==='cancel'?'':time(a.ms)}</p>`).join('')}</details><p class="status">${status()}</p>`,'standings')
 }
 function begin(){
  transition('start',Date.now())

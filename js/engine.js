@@ -23,7 +23,7 @@ const rules = {
       g.phase='board'
       this.next(g)
     }
-    if(['ready','count','live'].includes(g.phase)){
+    if(!g.customCategory&&['ready','count','live'].includes(g.phase)){
       g.cat=g.categories.findIndex(c=>c.words.includes(g.word))
       if(g.cat<0){
         if(g.phase!=='ready')return 'Keep the current word until the turn ends.'
@@ -51,6 +51,7 @@ const rules = {
   choose(g,team,round){
     if(!['draft','board','category','ready'].includes(g.phase)||!g.teams[team]||round<1||round>this.currentRound(g))return
     if(g.phase==='ready'&&g.team===team&&g.round===round)return
+    delete g.customCategory
     delete g.cat
     delete g.word
     Object.assign(g,{team,round,phase:'category'})
@@ -60,10 +61,15 @@ const rules = {
     const round=this.currentRound(g)
     this.choose(g,this.randomTeam(g,round),round)
   },
+  custom(g,category,word){
+    if(!['category','ready'].includes(g.phase)||!category.trim()||!word.trim())return
+    Object.assign(g,{customCategory:category.trim(),cat:-1,word:word.trim(),phase:'ready'})
+  },
   select(g,i){
     if(g.phase!=='category')return
     const word=this.pick(this.available(g,g.categories[i]))
     if(!word)return
+    delete g.customCategory
     Object.assign(g,{cat:i,word,phase:'ready'})
   },
   start(g,now){
@@ -89,10 +95,15 @@ const rules = {
       g.log.splice(g.log.indexOf(prior),1)
     }
     g.log.push({team,round,cat,word,result,at:now,ms:Math.max(0,g.seconds*1000-Math.max(0,g.deadline-now))})
+    if(g.customCategory){
+      g.log.at(-1).customCategory=g.customCategory
+      delete g.customCategory
+    }
     g.phase='result'
     if(result==='cancel'){
       g.phase='category'
-      this.select(g,cat)
+      if(cat===-1){delete g.word;delete g.cat}
+      else this.select(g,cat)
     }
   },
   acknowledge(g,review=false){
