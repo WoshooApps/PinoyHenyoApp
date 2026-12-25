@@ -186,7 +186,7 @@ function values(f){
  return {rounds:+f.rounds.value,seconds:+f.seconds.value,countdown:+f.countdown.value,theme:f.theme.value}
 }
 function settings(){
- show(topbar('Settings')+`<label><input type="checkbox" ${countdownEnabled()?'checked':''} onchange="localStorage.setItem('henyo-countdown',this.checked?'on':'off')"> Countdown sounds on this device</label><h1>Game defaults</h1><p>Applies to new games only. Existing games keep their own settings.</p><form onsubmit="event.preventDefault();state.db.settings=values(this);change();home()">${controls(state.db.settings)}<button class="cta">Save defaults</button></form>`)
+ show(topbar('Settings')+`<label><input type="checkbox" ${countdownEnabled()?'checked':''} onchange="localStorage.setItem('henyo-countdown',this.checked?'on':'off')"> Countdown sounds on this device</label><label><input type="checkbox" ${resultSoundsEnabled()?'checked':''} onchange="localStorage.setItem('henyo-results',this.checked?'on':'off')"> Correct and time expired sounds on this device</label><h1>Game defaults</h1><p>Applies to new games only. Existing games keep their own settings.</p><form onsubmit="event.preventDefault();state.db.settings=values(this);change();home()">${controls(state.db.settings)}<button class="cta">Save defaults</button></form>`)
 }
 function categoryForm(c,i){
  return `<details ${!c.name?'open':''}><summary>${esc(c.name||'＋ New category')} · ${c.words.length} words</summary><form onsubmit="saveCategory(event,${i})">
@@ -335,7 +335,7 @@ function teamList(round=rules.currentRound(game)){
  selectedRound=round
  show(topbar('View Game',()=>games(false),true,editButton())+'<h1>'+esc(g.title)+'</h1>'+
  (g.rounds===1?'':limit>1?'<label>Round<select onchange="teamList(+this.value)">'+Array.from({length:limit},(_,i)=>'<option value="'+(i+1)+'" '+(round===i+1?'selected':'')+'>Round '+(i+1)+' of '+g.rounds+'</option>').join('')+'</select></label>':'<h2>Round '+round+' of '+g.rounds+'</h2>')+
- (admin()&&pending?btn('Resume turn','prepareCountdown();render()','cta'):'')+
+ (admin()&&pending?btn('Resume turn','prepareAudio();render()','cta'):'')+
  (g.teams.length?'':'<p>No teams yet. Use Edit to add players.</p>')+
  g.teams.map((t,i)=>{
  const result=rules.resultFor(g,i,round)
@@ -382,7 +382,10 @@ function transition(action,...args){
  const completed=action==='finish'&&game.phase==='result'
  if(completed)rules.acknowledge(game,true)
  change()
- if(completed)return showResult()
+ if(completed){
+  resultCue(game.log.at(-1).result)
+  return showResult()
+ }
  render()
 }
 function elapsedTime(ms,correct=true){
@@ -483,38 +486,54 @@ function board(){
  ${final?`<small class="center">Lowest total time wins. Timeouts count as ${timeLimit(g.seconds)}.</small>`:''}
  ${final?gameDetails(g,rows):''}<p class="status">${status()}</p>`,'standings')
 }
-let countdownAudio,lastCue
+let gameAudio,lastCue
 function countdownEnabled(){return localStorage.getItem('henyo-countdown')!=='off'}
-function prepareCountdown(){
+function resultSoundsEnabled(){return localStorage.getItem('henyo-results')!=='off'}
+function prepareAudio(){
  lastCue=undefined
- if(!game.countdown||game.phase==='live'||!countdownEnabled())return
+ if(!resultSoundsEnabled()&&(!game.countdown||game.phase==='live'||!countdownEnabled()))return
  try{
   const Context=window.AudioContext||window.webkitAudioContext
   if(!Context)return
-  if(!countdownAudio||countdownAudio.state==='closed')countdownAudio=new Context()
-  if(countdownAudio.state!=='running')countdownAudio.resume().catch(()=>{})
+  if(!gameAudio||gameAudio.state==='closed')gameAudio=new Context()
+  if(gameAudio.state!=='running')gameAudio.resume().catch(()=>{})
  }catch{} // The visual timer also works without audio.
 }
 function countdownCue(left){
  if(lastCue===left)return
  lastCue=left
- const ctx=countdownAudio
- if(!ctx||!game.countdown||document.hidden||!countdownEnabled())return
+ if(!game.countdown||!countdownEnabled())return
+ playTone(left?660:1040,left?0.13:0.34)
+}
+function resultCue(result){
+ if(!gameAudio||!resultSoundsEnabled())return
+ if(result==='correct'){
+  playTone(880,0.45,0,0.20)
+  playTone(1320,0.65,0.14,0.18)
+ }else if(result==='expired'){
+  playTone(145,0.68,0,0.085,'sawtooth')
+  playTone(153,0.68,0,0.085,'sawtooth')
+ }
+}
+function playTone(hz,duration,delay=0,volume=0.18,type='sine'){
+ const ctx=gameAudio
+ if(!ctx||document.hidden)return
  try{
-  const tone=ctx.createOscillator(),gain=ctx.createGain(),now=ctx.currentTime
-  const duration=left?0.13:0.34
-  tone.frequency.value=left?660:1040
-  gain.gain.setValueAtTime(0,now)
-  gain.gain.linearRampToValueAtTime(0.18,now+0.008)
-  gain.gain.exponentialRampToValueAtTime(0.0001,now+duration)
+  const tone=ctx.createOscillator(),gain=ctx.createGain(),start=ctx.currentTime+delay
+  tone.type=type
+  tone.frequency.value=hz
+  gain.gain.setValueAtTime(0,start)
+  gain.gain.linearRampToValueAtTime(volume,start+0.008)
+  if(type==='sawtooth')gain.gain.setValueAtTime(volume,start+duration-0.09)
+  gain.gain.exponentialRampToValueAtTime(0.0001,start+duration)
   tone.connect(gain)
   gain.connect(ctx.destination)
-  tone.start(now)
-  tone.stop(now+duration)
- }catch{}
+  tone.start(start)
+  tone.stop(start+duration)
+ }catch{} // Audio failures must not block the turn.
 }
 function begin(){
- prepareCountdown()
+ prepareAudio()
  transition('start',Date.now())
 }
 function clockText(n){
