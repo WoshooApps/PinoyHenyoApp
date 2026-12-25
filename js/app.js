@@ -380,7 +380,7 @@ function timeLimit(seconds){
 }
 function turnHeading(parent,showPlayers=true){
  const g=game,t=g.teams[g.team]
- return topbar(!showPlayers&&g.rounds===1?'':'Round '+g.round+' of '+g.rounds,parent,!showPlayers)+`<h1>${esc(t.name)}</h1>`+(showPlayers?`<p class="center">${esc(t.guesser)} · ${esc(t.helper)}</p>`:'')
+ return topbar(!showPlayers&&g.rounds===1?'':'Round '+g.round+' of '+g.rounds,parent,true)+`<h1>${esc(t.name)}</h1>`+(showPlayers?`<p class="center">${esc(t.guesser)} · ${esc(t.helper)}</p>`:'')
 }
 function categoryScreen(){
  const g=game
