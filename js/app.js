@@ -520,6 +520,10 @@ function begin(){
 function clockText(n){
  return String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0')
 }
+function gameplayClock(ms){
+ if(ms<10000)return '0:0'+(Math.floor(ms/100)/10).toFixed(1)
+ return clockText(Math.ceil(ms/1000)).replace(/^0/,'')
+}
 function showTurn(){
  backTarget=()=>{}
  const g=game
@@ -549,9 +553,9 @@ function showTurn(){
   ],{duration:3200*distance/track,easing:'linear',iterations:Infinity})
  }
  const tick=()=>{
- const n=Math.ceil((g.deadline-Date.now())/1000)
- if(n<=0)return transition('finish','expired',Date.now())
- main.querySelector('output').textContent=clockText(n)
+ const now=Date.now(),remaining=g.deadline-now
+ if(remaining<=0)return transition('finish','expired',now)
+ main.querySelector('output').textContent=gameplayClock(remaining)
  }
  timer=setInterval(tick,80);tick()
  if(!wake)navigator.wakeLock?.request('screen').then(lock=>{if(game?.phase==='live')wake=lock;else lock.release()}).catch(()=>{})
