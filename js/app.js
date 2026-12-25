@@ -488,6 +488,16 @@ function board(){
  ${final?gameDetails(g,rows):''}<p class="status">${status()}</p>`,'standings')
 }
 let gameAudio,lastCue
+const resultFiles={correct:'assets/audio/correct.mp3',expired:'assets/audio/expired.mp3'}
+const resultBuffers=new Map()
+function loadResult(key){
+ if(!resultBuffers.has(key)){
+  const task=fetch(resultFiles[key]).then(r=>r.arrayBuffer()).then(data=>gameAudio.decodeAudioData(data))
+   .catch(()=>{resultBuffers.delete(key);return null})
+  resultBuffers.set(key,task)
+ }
+ return resultBuffers.get(key)
+}
 function countdownEnabled(){return localStorage.getItem('henyo-countdown')!=='off'}
 function resultSoundsEnabled(){return localStorage.getItem('henyo-results')!=='off'}
 function prepareAudio(){
@@ -498,6 +508,7 @@ function prepareAudio(){
   if(!Context)return
   if(!gameAudio||gameAudio.state==='closed')gameAudio=new Context()
   if(gameAudio.state!=='running')gameAudio.resume().catch(()=>{})
+  if(resultSoundsEnabled())Object.keys(resultFiles).forEach(loadResult)
  }catch{} // The visual timer also works without audio.
 }
 function countdownCue(left){
@@ -506,26 +517,25 @@ function countdownCue(left){
  if(!game.countdown||!countdownEnabled())return
  playTone(left?660:1040,left?0.13:0.34)
 }
-function resultCue(result){
- if(!gameAudio||!resultSoundsEnabled())return
- if(result==='correct'){
-  playTone(880,0.45,0,0.20)
-  playTone(1320,0.65,0.14,0.18)
- }else if(result==='expired'){
-  playTone(145,0.68,0,0.085,'sawtooth')
-  playTone(153,0.68,0,0.085,'sawtooth')
- }
+async function resultCue(result){
+ if(!gameAudio||!resultSoundsEnabled()||document.hidden)return
+ try{
+  const buffer=await loadResult(result)
+  if(!buffer||!resultSoundsEnabled()||document.hidden)return
+  const source=gameAudio.createBufferSource()
+  source.buffer=buffer
+  source.connect(gameAudio.destination)
+  source.start()
+ }catch{} // The result screen stays usable without audio.
 }
-function playTone(hz,duration,delay=0,volume=0.18,type='sine'){
+function playTone(hz,duration){
  const ctx=gameAudio
  if(!ctx||document.hidden)return
  try{
-  const tone=ctx.createOscillator(),gain=ctx.createGain(),start=ctx.currentTime+delay
-  tone.type=type
+  const tone=ctx.createOscillator(),gain=ctx.createGain(),start=ctx.currentTime
   tone.frequency.value=hz
   gain.gain.setValueAtTime(0,start)
-  gain.gain.linearRampToValueAtTime(volume,start+0.008)
-  if(type==='sawtooth')gain.gain.setValueAtTime(volume,start+duration-0.09)
+  gain.gain.linearRampToValueAtTime(0.18,start+0.008)
   gain.gain.exponentialRampToValueAtTime(0.0001,start+duration)
   tone.connect(gain)
   gain.connect(ctx.destination)
