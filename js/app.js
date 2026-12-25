@@ -457,7 +457,7 @@ function showTurn(){
  }
  timer=setInterval(tick,60);tick();return
  }
- show(`<header><strong>${esc(g.teams[g.team].name)}</strong>${teamsButton()}<output></output></header>
+ show(`<header><strong>${esc(g.teams[g.team].name)}</strong><output></output></header>
  <div class="strip"><span>${g.theme==='OG Pinoy Henyo'?segmentWord(g.word):esc(g.word.toUpperCase())}</span></div>
  <footer>${btn('Cancel',"transition('finish','cancel',Date.now())") }${btn('✓ Correct',"transition('finish','correct',Date.now())",'cta')}</footer>`,'play '+(g.theme==='OG Pinoy Henyo'?'og':g.theme))
  const word=main.querySelector('.strip span')
