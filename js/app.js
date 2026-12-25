@@ -153,8 +153,9 @@ function show(html,cls=''){
  if(backTarget)guardHistory()
  else if(window.history?.state?.henyo)window.history.back()
 }
-function topbar(title,parent=home){
+function topbar(title,parent=home,compact=false){
  backTarget=parent
+ if(compact)return `<header class="nav">${btn('‹ Back','navigate()')}<b>${title}</b></header>`
  return `<header class="nav">${btn('‹ Back','navigate()')}<b>${title}</b>${teamsButton()}${editButton()}<button type="button" aria-label="Home" onclick="navigate(true)"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M2 11 12 2l10 9M5 9v12h5v-7h4v7h5V9"/></svg></button></header>`
 }
 function home(){
@@ -370,7 +371,7 @@ function timeLimit(seconds){
 }
 function turnHeading(parent,showPlayers=true){
  const g=game,t=g.teams[g.team]
- return topbar('Round '+g.round+' of '+g.rounds,parent)+`<h1>${esc(t.name)}</h1>`+(showPlayers?`<p class="center">${esc(t.guesser)} guesses · ${esc(t.helper)} helps</p>`:'')
+ return topbar('Round '+g.round+' of '+g.rounds,parent,!showPlayers)+`<h1>${esc(t.name)}</h1>`+(showPlayers?`<p class="center">${esc(t.guesser)} guesses · ${esc(t.helper)} helps</p>`:'')
 }
 function categoryScreen(){
  const g=game
