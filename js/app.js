@@ -144,7 +144,7 @@ window.onbeforeunload=e=>{
 }
 function show(html,cls=''){
  clearInterval(timer)
- const sideways=cls==='ready'||cls==='ready expired'||cls==='countdown'||cls.startsWith('play ')
+ const sideways=cls==='ready'||cls==='ready turn-result'||cls==='countdown'||cls.startsWith('play ')
  setLandscape(sideways)
  document.body.classList.toggle('sideways',sideways)
  if(cls!=='play Stage'&&!cls.startsWith('play ')){wake?.release();wake=null}
@@ -371,7 +371,7 @@ function timeLimit(seconds){
 }
 function turnHeading(parent,showPlayers=true){
  const g=game,t=g.teams[g.team]
- return topbar('Round '+g.round+' of '+g.rounds,parent,!showPlayers)+`<h1>${esc(t.name)}</h1>`+(showPlayers?`<p class="center">${esc(t.guesser)} guesses · ${esc(t.helper)} helps</p>`:'')
+ return topbar(!showPlayers&&g.rounds===1?'':'Round '+g.round+' of '+g.rounds,parent,!showPlayers)+`<h1>${esc(t.name)}</h1>`+(showPlayers?`<p class="center">${esc(t.guesser)} · ${esc(t.helper)}</p>`:'')
 }
 function categoryScreen(){
  const g=game
@@ -415,15 +415,13 @@ function render(){
  case 'result':{
  backTarget=()=>transition('acknowledge',true)
  const last=g.log.at(-1)
- if(last.result==='expired'){
+ const correct=last.result==='correct'
  const category=last.customCategory||g.categories[last.cat]?.name
- show(`<div class="ready-info"><header><strong>Time expired</strong><strong>${esc(t.name)}</strong></header>
+ show(`<div class="ready-info"><header><strong>${correct?'✓ Correct!':'Time expired'}</strong><strong>${esc(t.name)}</strong></header>
  <p class="center gold">${esc(category)}</p><h1>${esc(last.word.toUpperCase())}</h1>
- <p class="center">Elapsed time: ${timeLimit(last.ms/1000)}</p></div>`+btn('OK',"transition('acknowledge',true)",'cta'),'ready expired')
+ <p class="center">Elapsed time: ${correct?(last.ms/1000).toFixed(3)+' seconds':timeLimit(last.ms/1000)}</p></div>`+btn('OK',"transition('acknowledge',true)",'cta'),'ready turn-result')
  break
  }
- show(`<div class="hero gold">✓ Correct!</div><h1>${esc(last.word)}</h1><p class="center">${esc(t.name)} · ${(last.ms/1000).toFixed(3)} seconds</p>`+btn('OK',"transition('acknowledge',true)",'cta')+teamsButton()+editButton())
- break}
  default:board()
  }
 }
