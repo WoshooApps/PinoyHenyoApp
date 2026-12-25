@@ -344,7 +344,7 @@ function teamList(round=rules.currentRound(game)){
  const action=canPlay?`<button type="button" class="team-action${result?' replay':''}" aria-label="${result?'Play Again':'Play'} · ${esc(t.name)}" onclick="chooseTeam(${round},${i})"><svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true">${icon}</svg></button>`:''
  return `<section class="panel team-card"><div><h2>${esc(t.name)}</h2><p>${esc(t.guesser)} and ${esc(t.helper)}</p><small>${label}</small></div>${action}</section>`
  }).join('')+
- (canPlay&&!complete?'<small class="center">'+(waiting?'Random selection includes only teams waiting this round.':'All teams have played. Random selection will offer a replay.')+'</small>'+btn('Choose random team','chooseTeam('+round+')','cta'):'')+
+ (canPlay&&waiting?'<small class="center">Random selection includes only teams waiting this round.</small>'+btn('Choose random team','chooseTeam('+round+')','cta'):'')+
  (g.log.length?btn('Leaderboard','board()'):'')+
  gameDetails(g)+
  (canPlay&&complete?'<div class="end-actions">'+btn('🏁 End Game','finishGame()','end-game')+'</div>':''),'picker')
@@ -481,7 +481,7 @@ function showResult(){
 }
 function gameDetails(g,rows=rules.scores(g)){
  return `<details><summary>Game details</summary><p>${g.rounds} ${g.rounds===1?"round":"rounds"} · ${timeLimit(g.seconds)} per turn</p><p>${g.categories.map(c=>esc(c.name)).join(', ')}</p>
- ${rows.map(t=>`<p>${esc(t.name)} · ${t.turns} turns · ${elapsedTime(t.total)} total · ${t.canceled} canceled · ${t.expired} expired</p>`).join('')}
+ ${rows.map(t=>`<p>${esc(t.name)} · ${t.turns} ${t.turns===1?'turn':'turns'} · ${elapsedTime(t.total)} total · ${t.canceled} canceled · ${t.expired} expired</p>`).join('')}
  ${g.log.map(a=>`<p>R${a.round} · ${esc(g.teams[a.team].name)} · ${a.customCategory?esc(a.customCategory)+' · ':''}${esc(a.word)} · ${a.result} ${a.result==='cancel'?'':elapsedTime(a.ms,a.result==='correct')}</p>`).join('')}</details>`
 }
 function board(){
