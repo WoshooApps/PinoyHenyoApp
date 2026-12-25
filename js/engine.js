@@ -9,11 +9,37 @@ const rules = {
   },
   total(g){return g.teams.length*g.rounds},
   played(g){return g.log.filter(a=>a.result!=='cancel').length},
+  reconfigure(g,indexes){
+    if(!g.teams.length)return 'Keep at least one team.'
+    const started=g.log.reduce((n,a)=>Math.max(n,a.round),g.round)
+    if(g.rounds<started)return 'Keep at least '+started+' rounds because this round has started.'
+    g.log=g.log.map(a=>({...a,team:indexes.indexOf(a.team)}))
+    if(g.log.some(a=>a.team<0))return 'Keep teams with recorded turns.'
+    g.team=indexes.indexOf(g.team)
+    if(g.phase!=='result'&&this.played(g)>=this.total(g))return 'Keep another turn or round to continue this game.'
+    if(g.team<0){
+      if(['live','count'].includes(g.phase))return 'Keep the current team until the turn ends.'
+      g.phase='board'
+      this.next(g)
+    }
+    if(['ready','count','live'].includes(g.phase)){
+      g.cat=g.categories.findIndex(c=>c.words.includes(g.word))
+      if(g.cat<0){
+        if(g.phase!=='ready')return 'Keep the current word until the turn ends.'
+        g.phase='category'
+        delete g.word
+        delete g.cat
+      }
+    }
+  },
   next(g){
     if(!['draft','board'].includes(g.phase)) return
     const n=this.played(g)
     if(n>=this.total(g))return
-    g.round=Math.floor(n/g.teams.length)+1
+    const counts=new Map()
+    for(const a of g.log)if(a.result!=='cancel')counts.set(a.round,(counts.get(a.round)||0)+1)
+    g.round=1
+    while(counts.get(g.round)===g.teams.length)g.round++
     const done=g.log.filter(a=>a.round===g.round && a.result!=='cancel')
     g.team=this.pick(g.teams.map((_,i)=>i).filter(i=>!done.some(a=>a.team===i)))
     g.phase='category'

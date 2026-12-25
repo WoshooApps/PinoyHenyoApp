@@ -121,7 +121,7 @@ function show(html,cls=''){
  if(cls!=='play Stage'&&!cls.startsWith('play ')){wake?.release();wake=null}
  main.className=cls;main.innerHTML=html;scrollTo(0,0)
 }
-const topbar=title=>`<header>${btn('‹ Home','home()')}<b>${title}</b></header>`
+const topbar=title=>`<header>${btn('‹ Home','home()')}<b>${title}</b>${editButton()}</header>`
 function home(){
  game=null
  const active=state.db.games.filter(g=>g.phase!=='archived')
@@ -135,7 +135,7 @@ function help(){
 function games(history){
  show(topbar(history?'Game history':'Games')+state.db.games.map((g,i)=>(g.phase==='archived')===history?`<section class="panel"><h2>${esc(g.title)}</h2><small>${new Date(g.completed||g.created).toLocaleDateString()} · ${g.teams.length} ${g.teams.length===1?"team":"teams"} · ${g.rounds} ${g.rounds===1?"round":"rounds"} · ${g.phase==='draft'?(g.teams.length?'Ready':'Draft · Teams pending'):history?'Final':'In progress'}</small>
  ${!g.teams.length?'':btn(history||!admin()?'View results':g.phase==='draft'?'Start game':'Resume',`openGame(${i})`)}
- ${admin()&&g.phase==='draft'?btn(g.teams.length?'Edit game':'Edit draft · Add teams','edit('+i+')',g.teams.length?'sub':'cta'):''}</section>`:'').join('')+(!state.db.games.some(g=>(g.phase==='archived')===history)?'<p>No games yet.</p>':''))
+ ${admin()&&!history?btn(g.teams.length?'Edit game':'Edit draft · Add teams','edit('+i+')',g.teams.length?'sub':'cta'):''}</section>`:'').join('')+(!state.db.games.some(g=>(g.phase==='archived')===history)?'<p>No games yet.</p>':''))
 }
 function controls(s){
  return field('Rounds per game','rounds',s.rounds,'number','min="1"')+
@@ -171,7 +171,7 @@ function removeCategory(i){
  if(confirm('Remove this category from the library?')){state.db.categories.splice(i,1);change();library()}
 }
 function teamForm(t={},i=0){
- return `<div class="panel team">${field('Team name','team',t.name||'Team '+(i+1))}<div class="row">${field('Guesser','guesser',t.guesser)}${field('Helper','helper',t.helper)}</div>${btn('Remove team','this.closest(\'.team\').remove()','sub')}</div>`
+ return `<div class="panel team" data-index="${t.name?i:-1}">${field('Team name','team',t.name||'Team '+(i+1))}<div class="row">${field('Guesser','guesser',t.guesser)}${field('Helper','helper',t.helper)}</div>${t.name&&lockedTeam(draft,i)?'<small>Team retained for this turn or its history.</small>':btn('Remove team','this.closest(\'.team\').remove()','sub')}</div>`
 }
 function deckForm(c={name:'',words:[]},selected=false){
  return `<details class="deck" ${c.name?'':'open'}><summary>${esc(c.name||'New game category')} · ${c.words.length} words</summary>
@@ -179,19 +179,34 @@ function deckForm(c={name:'',words:[]},selected=false){
  <label>Game words · one per line<textarea rows="6">${esc(c.words.join('\n'))}</textarea></label></details>
  <label><input type="checkbox" ${selected?'checked':''}> Include ${esc(c.name||'this category')}</label>`
 }
+function lockedTeam(g,i){
+ return g.log.some(a=>a.team===i)||g.team===i&&['count','live'].includes(g.phase)
+}
+function editButton(){
+ return game&&admin()&&game.phase!=='archived'?btn('Edit','edit(state.db.games.indexOf(game))','sub'):''
+}
 function edit(i=-1){
- draft=state.db.games[i]||null
+ const target=state.db.games[i]||null
+ if(!admin()||target?.phase==='archived')return
+ const timed=['count','live'].includes(target?.phase)
+ if(timed&&!confirm('The clock will keep running. Edit this game?'))return
+ game=null
+ draft=target
+ const active=draft&&draft.phase!=='draft'
+ const fixedTime=timed||draft?.log.some(a=>a.result==='expired')
  const saved=draft?.categories||[]
  const rest=state.db.categories.filter(c=>!c.disabled&&!saved.some(d=>d.name===c.name)).map(c=>({...c,words:c.words.filter(w=>!w.startsWith('~'))}))
- show(topbar('Game setup')+`<form onsubmit="saveGame(event)">
+ show((active?'<header>'+btn('Back to game','openGame('+i+')')+'<b>Edit game</b></header>':topbar('Game setup'))+
+ (timed?'<p class="gold">The clock is running. Keep the current word in the game.</p>':'')+`<form onsubmit="saveGame(event)">
  ${field('Game / event title','title',draft?.title||'','text','placeholder="Year End Party 2026"')}
  <h2>Categories & words</h2><small>Expand to add or remove words for this game only.</small>
  <div id="decks">${saved.map(c=>deckForm(c,true)).join('')}${rest.map(c=>deckForm(c,!draft)).join('')}</div>
  ${btn('＋ New game category','addDeck()')}
- <h2>Teams</h2><small>Save without teams now. Open My games on event day to add pairs and edit the game before starting.</small><div id="pairs" style="display:grid;gap:12px">${(draft?.teams||[]).map(teamForm).join('')}</div>
+ <h2>Teams</h2><small>${active?'Completed times stay with each team. New teams play all rounds.':'Save without teams now and add pairs later in My games.'}</small><div id="pairs" style="display:grid;gap:12px">${(draft?.teams||[]).map(teamForm).join('')}</div>
  ${btn('＋ Add team','addTeam()')}
- <h2>Game settings</h2>${controls(draft||state.db.settings)}
+ <h2>Game settings</h2>${fixedTime?'<small>Turn length is fixed during a turn or after a timeout to preserve times.</small>':''}${controls(draft||state.db.settings)}
  <p id="summary" class="status"></p><button class="cta">Save game</button></form>`)
+ if(fixedTime)main.querySelector('[name=seconds]').readOnly=true
  main.oninput=summary;main.onclick=()=>queueMicrotask(summary);summary()
 }
 function addDeck(){document.querySelector('#decks').insertAdjacentHTML('beforeend',deckForm(undefined,true))}
@@ -206,7 +221,13 @@ function summary(){
 }
 function saveGame(e){
  e.preventDefault()
- if(!admin()||draft&&state.db.games.find(g=>g.id===draft.id)?.phase!=='draft')return home()
+ const current=draft&&state.db.games.find(x=>x.id===draft.id)
+ if(!admin()||current?.phase==='archived')return home()
+ if(draft&&JSON.stringify(current)!==JSON.stringify(draft)){
+ alert('This game changed on another device. Reopen it to edit the latest version.')
+ return games(false)
+ }
+ draft=current
  const f=e.target,title=f.elements.namedItem('title').value.trim()
  const teams=Array.from(f.querySelectorAll('.team'),el=>{
  const [name,guesser,helper]=Array.from(el.querySelectorAll('input'),x=>x.value.trim())
@@ -218,10 +239,18 @@ function saveGame(e){
  const words=categories.flatMap(c=>c.words)
  if(!unique(words))return alert('Remove duplicate words across the selected categories.')
  const s=values(f)
- if(words.length<teams.length*s.rounds)return alert('Add more words or reduce rounds. You need at least '+teams.length*s.rounds+' distinct words.')
- const g={id:crypto.randomUUID(),created:Date.now(),phase:'draft',log:[],...s,title,teams,categories}
- if(draft)Object.assign(state.db.games.find(x=>x.id===draft.id),{...g,id:draft.id,created:draft.created})
+ const g={...(draft||{id:crypto.randomUUID(),created:Date.now(),phase:'draft',log:[]}),...s,title,teams,categories}
+ const active=g.phase!=='draft'
+ if(active){
+ const indexes=Array.from(f.querySelectorAll('.team'),el=>Number(el.dataset.index))
+ const error=rules.reconfigure(g,indexes)
+ if(error)return alert(error)
+ }
+ const needed=rules.total(g)-rules.played(g)
+ if(rules.available(g,{words}).length<needed)return alert('Include at least '+needed+' unused words for the remaining turns.')
+ if(draft)Object.assign(draft,g)
  else state.db.games.unshift(g)
+ if(active){game=draft;change();return render()}
  change();games(false)
 }
 function openGame(i){
@@ -249,13 +278,13 @@ function render(){
  case 'count':case 'live':showTurn();break
  case 'result':{
  const last=g.log.at(-1)
- show(`<div class="hero gold">${last.result==='correct'?'✓ Correct!':'Time expired'}</div><h1>${esc(last.word)}</h1><p class="center">${esc(t.name)} · ${(last.ms/1000).toFixed(3)} seconds</p>`+btn('OK',"transition('acknowledge')",'cta'))
+ show(`<div class="hero gold">${last.result==='correct'?'✓ Correct!':'Time expired'}</div><h1>${esc(last.word)}</h1><p class="center">${esc(t.name)} · ${(last.ms/1000).toFixed(3)} seconds</p>`+btn('OK',"transition('acknowledge')",'cta')+editButton())
  break}
  default:board()
  }
 }
 function reserve(){
- const category=game.categories[game.cat??0]
+ const category=game.categories[game.cat]||game.categories[0]
  const word=prompt('New unused word for '+category.name)?.trim()
  if(!word)return
  if(!unique([...game.categories.flatMap(c=>c.words),word]))return alert('Word already assigned.')
@@ -291,7 +320,7 @@ function showTurn(){
  }
  show(`<header><strong>${esc(g.teams[g.team].name)}</strong><output></output></header>
  <div class="strip"><span>${g.theme==='OG Pinoy Henyo'?segmentWord(g.word):esc(g.word.toUpperCase())}</span></div>
- <footer>${btn('Cancel',"transition('finish','cancel',Date.now())") }${btn('✓ Correct',"transition('finish','correct',Date.now())",'cta')}</footer>`,'play '+(g.theme==='OG Pinoy Henyo'?'og':g.theme))
+ <footer>${btn('Cancel',"transition('finish','cancel',Date.now())") }${btn('✓ Correct',"transition('finish','correct',Date.now())",'cta')}${editButton()}</footer>`,'play '+(g.theme==='OG Pinoy Henyo'?'og':g.theme))
  const word=main.querySelector('.strip span')
  const width=word.offsetWidth, track=word.parentElement.clientWidth
  if(width>track){
