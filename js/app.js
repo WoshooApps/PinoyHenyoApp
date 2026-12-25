@@ -325,14 +325,16 @@ function openGame(i){
 }
 function teamList(round=rules.currentRound(game)){
  const g=game,limit=rules.currentRound(g)
- const pending=['count','live','result'].includes(g.phase)
+ // Older saves can still be waiting on the previous result screen.
+ if(admin()&&g.phase==='result'){rules.acknowledge(g,true);change()}
+ const pending=['count','live'].includes(g.phase)
  const complete=rules.played(g)===rules.total(g)&&g.teams.length>0
  const canPlay=admin()&&!pending&&g.teams.length
  const waiting=g.teams.some((_,i)=>!rules.resultFor(g,i,round))
  selectedRound=round
  show(topbar('View Game',()=>games(false))+'<h1>'+esc(g.title)+'</h1>'+
  (limit>1?'<label>Round<select onchange="teamList(+this.value)">'+Array.from({length:limit},(_,i)=>'<option value="'+(i+1)+'" '+(round===i+1?'selected':'')+'>Round '+(i+1)+' of '+g.rounds+'</option>').join('')+'</select></label>':'<h2>Round '+round+' of '+g.rounds+'</h2>')+
- (admin()&&pending?btn(g.phase==='result'?'View turn result':'Resume turn','render()','cta'):'')+
+ (admin()&&pending?btn('Resume turn','render()','cta'):'')+
  (g.log.length?btn('Leaderboard','board()'):'')+
  (g.teams.length?'':'<p>No teams yet. Use Edit to add players.</p>')+
  g.teams.map((t,i)=>{
@@ -358,9 +360,12 @@ function finishGame(){
  change();board()
 }
 function transition(action,...args){
- if(action==='acknowledge')selectedRound=undefined
  rules[action](game,...args)
- change();render()
+ const completed=action==='finish'&&game.phase==='result'
+ if(completed)rules.acknowledge(game,true)
+ change()
+ if(completed)return showResult()
+ render()
 }
 function elapsedTime(ms,correct){
  if(correct&&ms<60000)return (ms/1000).toFixed(3)+(ms===1000?' second':' seconds')
@@ -409,25 +414,26 @@ function pickCategory(i){
 }
 function render(){
  if(game.phase==='draft')return teamList()
- const g=game,t=g.teams[g.team]
+ const g=game
  switch(g.phase){
  case 'category':return categoryScreen()
  case 'ready':
  show('<div class="ready-info">'+turnHeading(categoryScreen,false)+`<h2 class="gold">${esc(g.customCategory||g.categories[g.cat].name)}</h2><p class="center">Time limit: ${timeLimit(g.seconds)}</p></div>`+btn('▶ Start','begin()','cta'),'ready')
  break
  case 'count':case 'live':showTurn();break
- case 'result':{
- backTarget=()=>transition('acknowledge',true)
+ case 'result':return teamList()
+ default:board()
+ }
+}
+function showResult(){
+ const g=game,t=g.teams[g.team]
+ backTarget=()=>teamList()
  const last=g.log.at(-1)
  const correct=last.result==='correct'
  const category=last.customCategory||g.categories[last.cat]?.name
  show(`<div class="ready-info"><header class="${correct?'success':'timeout'}">${correct?'✓ Correct!':'Time Expired'}</header>
  <p class="center gold"><span>${esc(t.name)} · </span>${esc(category)}</p><h1>${esc(last.word.toUpperCase())}</h1>
- <p class="center">Elapsed time: ${elapsedTime(last.ms,correct)}</p></div>`+btn('OK',"transition('acknowledge',true)",'cta'),'ready turn-result')
- break
- }
- default:board()
- }
+ <p class="center">Elapsed time: ${elapsedTime(last.ms,correct)}</p></div>`+btn('OK','teamList()','cta'),'ready turn-result')
 }
 function reserve(){
  const category=game.categories[game.cat]||game.categories[0]
