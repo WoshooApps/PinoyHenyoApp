@@ -577,9 +577,11 @@ function showTurn(){
  }
  timer=setInterval(tick,60);tick();return
  }
- show(`<header><strong>${esc(g.teams[g.team].name)}</strong><output></output></header>
+ const segmented=g.theme==='OG Pinoy Henyo'
+ const label=value=>segmented?segmentWord(value):esc(value)
+ show(`<header><strong>${label(g.teams[g.team].name)}</strong><output></output></header>
  <div class="strip"><span>${g.theme==='OG Pinoy Henyo'?segmentWord(g.word):esc(g.word.toUpperCase())}</span></div>
- <footer>${btn('Cancel',"transition('finish','cancel',Date.now())") }${btn('✓ Correct',"transition('finish','correct',Date.now())",'cta')}</footer>`,'play '+(g.theme==='OG Pinoy Henyo'?'og':g.theme))
+ <footer>${btn(label('Cancel'),"transition('finish','cancel',Date.now())") }${btn('✓ '+label('Correct'),"transition('finish','correct',Date.now())",'cta')}</footer>`,'play '+(g.theme==='OG Pinoy Henyo'?'og':g.theme))
  const word=main.querySelector('.strip span')
  const width=word.offsetWidth, track=word.parentElement.clientWidth
  if(width>track){
@@ -591,10 +593,16 @@ function showTurn(){
    {transform:'translateX(-'+(width+gap)+'px)'}
   ],{duration:3200*distance/track,easing:'linear',iterations:Infinity})
  }
+ const output=main.querySelector('output')
+ let previousClock
  const tick=()=>{
  const now=Date.now(),remaining=g.deadline-now
  if(remaining<=0)return transition('finish','expired',now)
- main.querySelector('output').textContent=gameplayClock(remaining)
+ const clock=gameplayClock(remaining)
+ if(clock===previousClock)return
+ previousClock=clock
+ if(segmented)output.innerHTML=segmentWord(clock)
+ else output.textContent=clock
  }
  timer=setInterval(tick,80);tick()
  if(!wake)navigator.wakeLock?.request('screen').then(lock=>{if(game?.phase==='live')wake=lock;else lock.release()}).catch(()=>{})

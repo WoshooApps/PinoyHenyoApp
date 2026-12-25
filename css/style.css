@@ -119,3 +119,20 @@ body.sideways{overflow:hidden}
 
 .end-actions{border-top:1px solid var(--line);padding-top:18px;margin-top:6px}
 .end-game{background:#260e25;color:#ffb6bc;border:2px solid #ff6675}
+.play output{flex:none;white-space:nowrap}
+.play footer button{min-height:46px;white-space:nowrap;padding-inline:4px}
+.play.Stage strong{color:var(--ice);text-shadow:0 2px 4px #001450}
+.play.Stage footer .cta{background:linear-gradient(#ffe650,#ffc400);border-color:#ffed89;color:#081548}
+.play.Contrast output{color:white}
+.play.Contrast footer button{background:black;border:3px solid white;color:white;border-radius:6px}
+.play.Contrast footer .cta{background:white;color:black}
+.play.LED header,.play.LED footer{font-family:Consolas,monospace;text-transform:uppercase;color:#ffce41;text-shadow:0 0 9px #ff920080}
+.play.LED output{color:inherit}
+.play.LED footer button{background:#160e00;color:#ffce41;border-color:#ffce41;border-radius:8px;text-transform:inherit}
+.play.LED footer .cta{background:#ffce41;color:#160e00;box-shadow:0 0 12px #ff920055}
+.play.og strong{color:#ff8052}
+.play.og footer button{background:#1d0905;color:#ff8052;border-color:#ff6539;border-radius:8px}
+.play.og footer .cta{color:#ffcf7c;background:#391506;border-color:#ffad52;box-shadow:inset 0 0 14px #ff650036}
+.play.og header svg,.play.og footer svg{filter:drop-shadow(0 0 2px currentColor);stroke-width:8}
+.play footer button:active{transform:scale(.97);filter:brightness(1.25)}
+.play.og header svg,.play.og footer svg{margin-inline:.07em;width:.70em;height:1.14em;stroke-width:9}
