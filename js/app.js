@@ -342,7 +342,7 @@ function teamList(round=rules.currentRound(game)){
  const label=result?(result.result==='expired'?'Time expired · ':'Played · ')+elapsedTime(result.ms,result.result==='correct'):'Waiting'
  const icon=result?'<path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" d="M20 10a8 8 0 1 0 0 5M20 4v6h-6"/>':'<path fill="currentColor" d="M6 4a1 1 0 0 1 1.5-.86l13 8a1 1 0 0 1 0 1.72l-13 8A1 1 0 0 1 6 20Z"/>'
  const action=canPlay?`<button type="button" class="team-action${result?' replay':''}" aria-label="${result?'Play Again':'Play'} · ${esc(t.name)}" onclick="chooseTeam(${round},${i})"><svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true">${icon}</svg></button>`:''
- return `<section class="panel team-card"><div><h2>${esc(t.name)}</h2><p>Guesser · ${esc(t.guesser)}<br>Helper · ${esc(t.helper)}</p><small>${label}</small></div>${action}</section>`
+ return `<section class="panel team-card"><div><h2>${esc(t.name)}</h2><p>${esc(t.guesser)} and ${esc(t.helper)}</p><small>${label}</small></div>${action}</section>`
  }).join('')+
  (canPlay&&complete?btn('Finish game','finishGame()'):'')+
  (canPlay?'<small class="center">'+(waiting?'Random selection includes only teams waiting this round.':'All teams have played. Random selection will offer a replay.')+'</small>'+btn('Choose random team','chooseTeam('+round+')','cta'):'')+
