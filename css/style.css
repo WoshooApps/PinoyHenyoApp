@@ -108,3 +108,5 @@ body.sideways{overflow:hidden}
 .replay-modal strong{font-size:22px;color:var(--ice)}
 .replay-modal form{margin-top:20px}
 .replay-modal button{padding:13px 6px}
+
+.nav .back-arrow{display:flex;align-items:center;min-width:44px;padding-inline:0}

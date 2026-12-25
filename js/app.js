@@ -155,8 +155,9 @@ function show(html,cls=''){
 }
 function topbar(title,parent=home,compact=false,actions=''){
  backTarget=parent
- if(compact)return `<header class="nav">${btn('‹ Back','navigate()')}<b>${title}</b>${actions}</header>`
- return `<header class="nav">${btn('‹ Back','navigate()')}<b>${title}</b>${teamsButton()}${editButton()}<button type="button" aria-label="Home" onclick="navigate(true)"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M2 11 12 2l10 9M5 9v12h5v-7h4v7h5V9"/></svg></button></header>`
+ const back='<button type="button" class="back-arrow" aria-label="Back" onclick="navigate()"><svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12H3M11 4l-8 8 8 8"/></svg></button>'
+ if(compact)return `<header class="nav">${back}<b>${title}</b>${actions}</header>`
+ return `<header class="nav">${back}<b>${title}</b>${teamsButton()}${editButton()}<button type="button" aria-label="Home" onclick="navigate(true)"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M2 11 12 2l10 9M5 9v12h5v-7h4v7h5V9"/></svg></button></header>`
 }
 function home(){
  backTarget=null
