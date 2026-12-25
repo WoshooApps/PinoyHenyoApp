@@ -121,7 +121,7 @@ function show(html,cls=''){
  if(cls!=='play Stage'&&!cls.startsWith('play ')){wake?.release();wake=null}
  main.className=cls;main.innerHTML=html;scrollTo(0,0)
 }
-const topbar=title=>`<header>${btn('‹ Home','home()')}<b>${title}</b>${editButton()}</header>`
+const topbar=title=>`<header>${btn('‹ Home','home()')}<b>${title}</b>${teamsButton()}${editButton()}</header>`
 function home(){
  game=null
  const active=state.db.games.filter(g=>g.phase!=='archived')
@@ -135,6 +135,7 @@ function help(){
 function games(history){
  show(topbar(history?'Game history':'Games')+state.db.games.map((g,i)=>(g.phase==='archived')===history?`<section class="panel"><h2>${esc(g.title)}</h2><small>${new Date(g.completed||g.created).toLocaleDateString()} · ${g.teams.length} ${g.teams.length===1?"team":"teams"} · ${g.rounds} ${g.rounds===1?"round":"rounds"} · ${g.phase==='draft'?(g.teams.length?'Ready':'Draft · Teams pending'):history?'Final':'In progress'}</small>
  ${!g.teams.length?'':btn(history||!admin()?'View results':g.phase==='draft'?'Start game':'Resume',`openGame(${i})`)}
+ ${g.teams.length?btn('View teams','showTeams(state.db.games['+i+'])','sub'):''}
  ${admin()&&!history?btn(g.teams.length?'Edit game':'Edit draft · Add teams','edit('+i+')',g.teams.length?'sub':'cta'):''}</section>`:'').join('')+(!state.db.games.some(g=>(g.phase==='archived')===history)?'<p>No games yet.</p>':''))
 }
 function controls(s){
@@ -181,6 +182,20 @@ function deckForm(c={name:'',words:[]},selected=false){
 }
 function lockedTeam(g,i){
  return g.log.some(a=>a.team===i)||g.team===i&&['count','live'].includes(g.phase)
+}
+function teamsButton(){
+ return game?.teams.length?btn('Teams','showTeams()','sub'):''
+}
+function showTeams(g=game){
+ const dialog=document.createElement('dialog')
+ dialog.className='roster'
+ dialog.setAttribute('aria-label','Teams and players')
+ dialog.innerHTML='<header><b>Teams ('+g.teams.length+')</b>'+btn('Close',"this.closest('dialog').close()")+'</header>'+
+ (g.phase==='live'?'<p class="gold">The timer is still running.</p>':'')+
+ g.teams.map(t=>`<section><h2>${esc(t.name)}</h2><p>Guesser · ${esc(t.guesser)}</p><p>Helper · ${esc(t.helper)}</p></section>`).join('')
+ main.append(dialog)
+ dialog.onclose=()=>dialog.remove()
+ dialog.showModal()
 }
 function editButton(){
  return game&&admin()&&game.phase!=='archived'?btn('Edit','edit(state.db.games.indexOf(game))','sub'):''
@@ -278,7 +293,7 @@ function render(){
  case 'count':case 'live':showTurn();break
  case 'result':{
  const last=g.log.at(-1)
- show(`<div class="hero gold">${last.result==='correct'?'✓ Correct!':'Time expired'}</div><h1>${esc(last.word)}</h1><p class="center">${esc(t.name)} · ${(last.ms/1000).toFixed(3)} seconds</p>`+btn('OK',"transition('acknowledge')",'cta')+editButton())
+ show(`<div class="hero gold">${last.result==='correct'?'✓ Correct!':'Time expired'}</div><h1>${esc(last.word)}</h1><p class="center">${esc(t.name)} · ${(last.ms/1000).toFixed(3)} seconds</p>`+btn('OK',"transition('acknowledge')",'cta')+teamsButton()+editButton())
  break}
  default:board()
  }
@@ -306,6 +321,22 @@ function board(){
 function begin(){
  transition('start',Date.now())
 }
+function wordPieces(text,fits){
+ const parts=[]
+ let current=''
+ for(const token of text.split(/\s+/)){
+  const joined=current?current+' '+token:token
+  if(fits(joined)){current=joined;continue}
+  if(current)parts.push(current)
+  current=''
+  for(const ch of token){
+   if(current&&!fits(current+ch)){parts.push(current);current=''}
+   current+=ch
+  }
+ }
+ if(current)parts.push(current)
+ return parts
+}
 function showTurn(){
  const g=game
  if(g.phase==='live'&&Date.now()>=g.deadline)return transition('finish','expired',Date.now())
@@ -318,18 +349,32 @@ function showTurn(){
  }
  timer=setInterval(tick,60);tick();return
  }
- show(`<header><strong>${esc(g.teams[g.team].name)}</strong><output></output></header>
+ show(`<header><strong>${esc(g.teams[g.team].name)}</strong>${teamsButton()}<output></output></header>
  <div class="strip"><span>${g.theme==='OG Pinoy Henyo'?segmentWord(g.word):esc(g.word.toUpperCase())}</span></div>
  <footer>${btn('Cancel',"transition('finish','cancel',Date.now())") }${btn('✓ Correct',"transition('finish','correct',Date.now())",'cta')}${editButton()}</footer>`,'play '+(g.theme==='OG Pinoy Henyo'?'og':g.theme))
  const word=main.querySelector('.strip span')
  const width=word.offsetWidth, track=word.parentElement.clientWidth
  if(width>track){
   word.parentElement.style.textAlign='left'
-  const gap=16
-  word.animate([
-   {transform:'translateX(-'+(width+gap)+'px)'},
-   {transform:'translateX('+(track+gap)+'px)'}
-  ],{duration:Math.max(3500,(width+track+2*gap)*4000/track),easing:'linear',iterations:Infinity})
+  const format=text=>g.theme==='OG Pinoy Henyo'?segmentWord(text):esc(text)
+  const pieces=wordPieces(g.word.toUpperCase(),text=>{
+   word.innerHTML=format(text)
+   return word.offsetWidth<=track
+  }).map(format)
+  function display(i){
+   if(!word.isConnected)return
+   word.innerHTML=pieces[i]
+   const reveal=Math.max(650,1400*word.offsetWidth/track)
+   const duration=reveal+1800
+   const animation=word.animate([
+    {clipPath:'inset(0 100% 0 0)',transform:'translateX(0)',offset:0},
+    {clipPath:'inset(0)',transform:'translateX(0)',offset:reveal/duration},
+    {clipPath:'inset(0)',transform:'translateX(0)',offset:(reveal+900)/duration},
+    {clipPath:'inset(0)',transform:'translateX('+(track+16)+'px)',offset:1}
+   ],{duration,easing:'linear',fill:'forwards'})
+   animation.onfinish=()=>display((i+1)%pieces.length)
+  }
+  display(0)
  }
  const tick=()=>{
  const n=Math.ceil((g.deadline-Date.now())/1000)
