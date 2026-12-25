@@ -349,7 +349,23 @@ function teamList(round=rules.currentRound(game)){
 function chooseTeam(round,i=rules.randomTeam(game,round)){
  if(!admin())return
  const prior=rules.resultFor(game,i,round)
- if(prior&&!confirm('Replay round '+round+' for '+game.teams[i].name+'? The new time will replace '+(prior.ms/1000).toFixed(3)+'s when the turn finishes.'))return
+ if(prior){
+  const dialog=document.createElement('dialog')
+  dialog.className='replay-modal'
+  dialog.setAttribute('aria-labelledby','replay-title')
+  dialog.innerHTML=`<h2 id="replay-title">Play Again?</h2>
+   <p>${esc(game.teams[i].name)} · Round ${round}</p>
+   <strong>${elapsedTime(prior.ms,prior.result==='correct')}</strong>
+   <p>The new time will replace this result when the replay finishes.</p>
+   <form method="dialog" class="row"><button autofocus value="cancel">Cancel</button><button class="replay" value="play">Play Again</button></form>`
+  dialog.onclose=()=>{
+   dialog.remove()
+   if(dialog.returnValue==='play'&&game&&admin()&&rules.resultFor(game,i,round)===prior)transition('choose',i,round)
+  }
+  main.append(dialog)
+  dialog.showModal()
+  return
+ }
  transition('choose',i,round)
 }
 function finishGame(){

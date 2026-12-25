@@ -99,3 +99,11 @@ body.sideways{overflow:hidden}
  .login-actions .cta{padding:10px}
  .login-actions p{font-size:14px}
 }
+
+.replay-modal{width:min(400px,92vw);max-height:90dvh;padding:24px 20px;text-align:center;color:white;background:#081847;border:1px solid var(--line);border-radius:22px;overflow-wrap:anywhere}
+.replay-modal::backdrop{background:#010522d9}
+.replay-modal h2{font-size:28px;color:var(--gold)}
+.replay-modal p{margin:14px 0}
+.replay-modal strong{font-size:22px;color:var(--ice)}
+.replay-modal form{margin-top:20px}
+.replay-modal button{padding:13px 6px}
