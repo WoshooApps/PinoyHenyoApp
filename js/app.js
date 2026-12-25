@@ -408,8 +408,10 @@ function turnHeading(parent,showPlayers=true){
 }
 function categoryScreen(){
  const g=game
- const available=g.categories.map((c,i)=>rules.available(g,c).length?btn(esc(c.name),`pickCategory(${i})`):'').join('')
- show(turnHeading(()=>teamList(g.round))+'<h2>Choose a category</h2>'+(available||'<p>No unused saved words remain.</p>')+btn('Enter Special Word','customEntry()','cta'),'categories')
+ const choices=g.categories.flatMap((c,i)=>rules.available(g,c).length?[i]:[])
+ const available=choices.map(i=>btn(esc(g.categories[i].name),`pickCategory(${i})`)).join('')
+ const random=choices.length?btn('Choose random category',`pickCategory(rules.pick([${choices.join(',')}]))`,'cta'):''
+ show(turnHeading(()=>teamList(g.round))+'<h2>Choose a category</h2>'+(available||'<p>No unused saved words remain.</p>')+random+btn('Enter Special Word','customEntry()'),'categories')
 }
 function customEntry(){
  if(!admin()||!['category','ready'].includes(game.phase))return
