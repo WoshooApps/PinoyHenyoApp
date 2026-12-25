@@ -344,10 +344,10 @@ function teamList(round=rules.currentRound(game)){
  const action=canPlay?`<button type="button" class="team-action${result?' replay':''}" aria-label="${result?'Play Again':'Play'} · ${esc(t.name)}" onclick="chooseTeam(${round},${i})"><svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true">${icon}</svg></button>`:''
  return `<section class="panel team-card"><div><h2>${esc(t.name)}</h2><p>${esc(t.guesser)} and ${esc(t.helper)}</p><small>${label}</small></div>${action}</section>`
  }).join('')+
- (canPlay&&complete?btn('Finish game','finishGame()'):'')+
- (canPlay?'<small class="center">'+(waiting?'Random selection includes only teams waiting this round.':'All teams have played. Random selection will offer a replay.')+'</small>'+btn('Choose random team','chooseTeam('+round+')','cta'):'')+
+ (canPlay&&!complete?'<small class="center">'+(waiting?'Random selection includes only teams waiting this round.':'All teams have played. Random selection will offer a replay.')+'</small>'+btn('Choose random team','chooseTeam('+round+')','cta'):'')+
  (g.log.length?btn('Leaderboard','board()'):'')+
- gameDetails(g),'picker')
+ gameDetails(g)+
+ (canPlay&&complete?'<div class="end-actions">'+btn('🏁 End Game','finishGame()','end-game')+'</div>':''),'picker')
 }
 function chooseTeam(round,i=rules.randomTeam(game,round)){
  if(!admin())return
@@ -372,11 +372,26 @@ function chooseTeam(round,i=rules.randomTeam(game,round)){
  transition('choose',i,round)
 }
 function finishGame(){
- if(!admin()||!['category','ready','board'].includes(game.phase)||rules.played(game)!==rules.total(game)||!confirm('Save final rankings and close this game? Replays will no longer be available.'))return
- delete game.word
- game.phase='archived'
- game.completed=Date.now()
- change();board()
+ const g=game
+ const eligible=()=>g&&game===g&&admin()&&g.teams.length&&['category','ready','board'].includes(g.phase)&&rules.played(g)===rules.total(g)
+ if(!eligible())return
+ const dialog=document.createElement('dialog')
+ dialog.className='replay-modal'
+ dialog.setAttribute('aria-labelledby','end-title')
+ dialog.innerHTML=`<h2 id="end-title">End Game?</h2>
+ <p>${g.teams.length===1?'The team has completed all its turns.':'All '+g.teams.length+' teams have completed their turns.'}</p>
+ <p>Final rankings will be saved in Game History. Replays will no longer be available.</p>
+ <form method="dialog" class="row"><button autofocus value="cancel">Cancel</button><button class="end-game" value="end">End Game</button></form>`
+ dialog.onclose=()=>{
+  dialog.remove()
+  if(dialog.returnValue!=='end'||!eligible())return
+  delete g.word
+  g.phase='archived'
+  g.completed=Date.now()
+  change();board()
+ }
+ main.append(dialog)
+ dialog.showModal()
 }
 function transition(action,...args){
  rules[action](game,...args)
@@ -477,7 +492,6 @@ function board(){
  <p class="center">${rules.played(g)} of ${rules.total(g)} turns completed</p>
  <table><tr><th>Rank</th><th>Team</th><th>${g.rounds===1?'Time':final?'Total time':'Avg. time'}</th></tr>${rows.map(t=>`<tr><td>${t.rank}</td><td>${esc(t.name)}<br><small>${esc(t.guesser)} &amp; ${esc(t.helper)}</small></td><td>${elapsedTime(final?t.total:t.avg)}</td></tr>`).join('')}</table>
 
- ${!final&&admin()&&g.phase==='board'&&rules.played(g)===rules.total(g)?btn('Finish game','finishGame()'):''}
  ${final?`<small class="center">Lowest total time wins. Timeouts count as ${timeLimit(g.seconds)}.</small>`:''}
  ${final?gameDetails(g,rows):''}<p class="status">${status()}</p>`,'standings')
 }

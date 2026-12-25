@@ -116,3 +116,6 @@ body.sideways{overflow:hidden}
 .team-card p{font-size:15px;line-height:1.35}
 .team-card small{display:block;margin-top:4px}
 .team-action{width:50px;height:50px;border-radius:50%;display:grid;place-items:center;padding:0}
+
+.end-actions{border-top:1px solid var(--line);padding-top:18px;margin-top:6px}
+.end-game{background:#260e25;color:#ffb6bc;border:2px solid #ff6675}
