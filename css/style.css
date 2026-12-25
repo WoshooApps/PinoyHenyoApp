@@ -54,3 +54,8 @@ body.sideways{overflow:hidden}
 @media(orientation:portrait){
  .sideways main{width:100dvh;height:100dvw;transform-origin:top left;transform:translateX(100dvw) rotate(90deg);padding:10px max(20px,env(safe-area-inset-bottom)) 10px max(20px,env(safe-area-inset-top))}
 }
+.play.og{background:radial-gradient(ellipse,#25110d,#060504 76%);color:#fff1d7}
+.og .strip{color:#ff552e;text-shadow:0 0 10px #fc3200}
+.og .strip span{line-height:1.15;letter-spacing:0;white-space:pre}
+.og svg{height:1.08em;width:.645em;margin:0 .035em;vertical-align:middle;fill:none;stroke:currentColor;stroke-width:7;stroke-linecap:butt;filter:drop-shadow(0 0 3px #ff2b00)}
+.og output{color:#ffad52}

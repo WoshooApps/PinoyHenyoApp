@@ -1,7 +1,7 @@
 'use strict'
 const rules = {
   defaults:{rounds:3, seconds:120, countdown:3, theme:'Stage'},
-  themes:['Stage','Contrast','LED'],
+  themes:['Stage','Contrast','LED','OG Pinoy Henyo'],
   pick(list){return list[Math.floor(Math.random()*list.length)]},
   available(g,c){
     const used=new Set(g.log.map(a=>a.word.toLowerCase()))
@@ -54,9 +54,12 @@ const rules = {
   scores(g){
     const rows=g.teams.map((team,i)=>{
       const count=r=>g.log.filter(a=>a.team===i&&a.result===r).length
-      return {...team,id:i,score:count('correct'),expired:count('expired'),canceled:count('cancel')}
-    }).sort((a,b)=>b.score-a.score)
-    return rows.map(t=>({...t,rank:1+rows.findIndex(r=>r.score===t.score)}))
+      const turns=g.log.filter(a=>a.team===i&&a.result!=='cancel')
+      const total=turns.reduce((sum,a)=>sum+(a.result==='expired'?g.seconds*1000:a.ms),0)
+      return {...team,id:i,total,turns:turns.length,avg:turns.length?total/turns.length:Infinity,
+        expired:count('expired'),canceled:count('cancel')}
+    }).sort((a,b)=>a.avg-b.avg)
+    return rows.map(t=>({...t,rank:t.turns?1+rows.findIndex(r=>r.avg===t.avg):'—'}))
   }
 }
 if(typeof module!=='undefined')module.exports=rules

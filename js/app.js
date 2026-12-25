@@ -126,16 +126,16 @@ function home(){
  game=null
  const active=state.db.games.filter(g=>g.phase!=='archived')
  show(`<header>${btn('Hi, '+esc(state.user.name)+'!','account()')}${admin()?btn('⚙ Settings','settings()'):''}</header>${logo}
- <h2>Family game night</h2>${admin()?btn(active.length?'▶ Start or resume':'＋ Create game',active.length?'games(false)':'edit()','cta')+(active.length?btn('＋ Create game','edit()'):''):btn('Leaderboards','games(false)','cta')}
+ <h2>Family game night</h2>${admin()?btn(active.length?'My games':'＋ Create game',active.length?'games(false)':'edit()','cta')+(active.length?btn('＋ Create game','edit()'):''):btn('Leaderboards','games(false)','cta')}
  <div class="menu">${admin()?btn('📚 Categories & words','library()'):''}${btn('🏆 Game history','games(true)')}${btn('💬 How to play','help()')}${btn('⚙ Account & sync','account()')}</div><p class="status">${status()}</p>`)
 }
 function help(){
- show(topbar('How to play')+`<h1>Oo, Hindi, Pwede</h1><p>Every round, each pair plays once in random order. Choose a category, then hold the phone sideways against the guesser’s forehead.</p><p>The game master taps Start. Ask questions or guess aloud. The helper can only say Oo, Hindi or Pwede. No gestures or extra clues.</p><p>Tap Correct for one point. Cancel replaces the word and restarts the same turn without a penalty. A timeout earns zero. Equal scores share a rank.</p>`)
+ show(topbar('How to play')+`<h1>Oo, Hindi, Pwede</h1><p>Every round, each pair plays once in random order. Choose a category, then hold the phone sideways against the guesser’s forehead.</p><p>The game master taps Start. Ask questions or guess aloud. The helper can only say Oo, Hindi or Pwede. No gestures or extra clues.</p><p>Tap Correct to stop the clock. Cancel replaces the word and restarts the same turn without a penalty. Timeouts use the full turn limit. Lowest combined time wins. Live standings use average time until everyone has played. Equal times share a rank.</p>`)
 }
 function games(history){
- show(topbar(history?'Game history':'Games')+state.db.games.map((g,i)=>(g.phase==='archived')===history?`<section class="panel"><h2>${esc(g.title)}</h2><small>${new Date(g.completed||g.created).toLocaleDateString()} · ${g.teams.length} teams · ${g.rounds} ${g.rounds===1?"round":"rounds"} · ${g.phase==='draft'?'Ready':history?'Final':'In progress'}</small>
- ${btn(history||!admin()?'View results':g.phase==='draft'?'Start game':'Resume',`openGame(${i})`)}
- ${admin()&&g.phase==='draft'?btn('Edit','edit('+i+')','sub'):''}</section>`:'').join('')+(!state.db.games.some(g=>(g.phase==='archived')===history)?'<p>No games yet.</p>':''))
+ show(topbar(history?'Game history':'Games')+state.db.games.map((g,i)=>(g.phase==='archived')===history?`<section class="panel"><h2>${esc(g.title)}</h2><small>${new Date(g.completed||g.created).toLocaleDateString()} · ${g.teams.length} ${g.teams.length===1?"team":"teams"} · ${g.rounds} ${g.rounds===1?"round":"rounds"} · ${g.phase==='draft'?(g.teams.length?'Ready':'Draft · Teams pending'):history?'Final':'In progress'}</small>
+ ${!g.teams.length?'':btn(history||!admin()?'View results':g.phase==='draft'?'Start game':'Resume',`openGame(${i})`)}
+ ${admin()&&g.phase==='draft'?btn(g.teams.length?'Edit game':'Edit draft · Add teams','edit('+i+')',g.teams.length?'sub':'cta'):''}</section>`:'').join('')+(!state.db.games.some(g=>(g.phase==='archived')===history)?'<p>No games yet.</p>':''))
 }
 function controls(s){
  return field('Rounds per game','rounds',s.rounds,'number','min="1"')+
@@ -188,7 +188,7 @@ function edit(i=-1){
  <h2>Categories & words</h2><small>Expand to add or remove words for this game only.</small>
  <div id="decks">${saved.map(c=>deckForm(c,true)).join('')}${rest.map(c=>deckForm(c,!draft)).join('')}</div>
  ${btn('＋ New game category','addDeck()')}
- <h2>Teams</h2><div id="pairs" style="display:grid;gap:12px">${(draft?.teams||[{},{}]).map(teamForm).join('')}</div>
+ <h2>Teams</h2><small>Save without teams now. Open My games on event day to add pairs and edit the game before starting.</small><div id="pairs" style="display:grid;gap:12px">${(draft?.teams||[]).map(teamForm).join('')}</div>
  ${btn('＋ Add team','addTeam()')}
  <h2>Game settings</h2>${controls(draft||state.db.settings)}
  <p id="summary" class="status"></p><button class="cta">Save game</button></form>`)
@@ -200,6 +200,8 @@ function summary(){
  const el=main.querySelector('#summary')
  if(!el)return
  const f=main.querySelector('form'),n=main.querySelectorAll('.team').length*f.rounds.value
+ f.querySelector('button[type=submit],button.cta').textContent=n?'Save game':'Save draft'
+ if(!n){el.textContent='Draft · Add teams later';return}
  el.textContent=n+' turns · '+Math.ceil(n*f.seconds.value/60)+' min of turn time'
 }
 function saveGame(e){
@@ -210,7 +212,7 @@ function saveGame(e){
  const [name,guesser,helper]=Array.from(el.querySelectorAll('input'),x=>x.value.trim())
  return {name,guesser,helper}
  })
- if(!title||!teams.length||!unique(teams.map(t=>t.name))||teams.some(t=>!t.name||!t.guesser||!t.helper||!unique([t.guesser,t.helper])))return alert('Enter a title and unique team names. Each team needs two distinct players.')
+ if(!title||!unique(teams.map(t=>t.name))||teams.some(t=>!t.name||!t.guesser||!t.helper||!unique([t.guesser,t.helper])))return alert('Enter a title and unique team names. Each team needs two distinct players.')
  const categories=Array.from(f.querySelectorAll('.deck')).filter(d=>d.nextElementSibling.querySelector('input').checked).map(d=>({name:d.querySelector('input').value.trim(),words:lines(d.querySelector('textarea').value)}))
  if(!categories.length||!unique(categories.map(c=>c.name))||categories.some(c=>!c.name||!c.words.length))return alert('Include named categories with at least one word each.')
  const words=categories.flatMap(c=>c.words)
@@ -225,6 +227,7 @@ function saveGame(e){
 function openGame(i){
  game=state.db.games[i]
  if(!admin())return board()
+ if(!game.teams.length){game=null;return edit(i)}
  if(game.phase==='draft'){rules.next(game);change()}
  render()
 }
@@ -246,7 +249,7 @@ function render(){
  case 'count':case 'live':showTurn();break
  case 'result':{
  const last=g.log.at(-1)
- show(`<div class="hero gold">${last.result==='correct'?'✓ Correct!':'Time expired'}</div><h1>${esc(last.word)}</h1><p class="center">${esc(t.name)} · ${(last.ms/1000).toFixed(2)} seconds</p>`+btn('OK',"transition('acknowledge')",'cta'))
+ show(`<div class="hero gold">${last.result==='correct'?'✓ Correct!':'Time expired'}</div><h1>${esc(last.word)}</h1><p class="center">${esc(t.name)} · ${(last.ms/1000).toFixed(3)} seconds</p>`+btn('OK',"transition('acknowledge')",'cta'))
  break}
  default:board()
  }
@@ -259,15 +262,17 @@ function reserve(){
  category.words.push(word);change();render()
 }
 function board(){
- const g=game,final=g.phase==='archived'
+ const g=game,final=g.phase==='archived',rows=rules.scores(g)
+ const time=ms=>ms===Infinity?'—':(ms/1000).toFixed(3)+'s'
  show(topbar(final?'Final results':'Leaderboard')+
  `<h1>${esc(g.title)}</h1><h2 class="gold">${final?'🏆 Final rankings':'Round '+(g.round||1)+' of '+g.rounds}</h2>
  <p class="center">${rules.played(g)} of ${rules.total(g)} turns completed</p>
- <table><tr><th>Rank</th><th>Team</th><th>Score</th></tr>${rules.scores(g).map(t=>`<tr><td>${t.rank}</td><td>${esc(t.name)}<br><small>${esc(t.guesser)} &amp; ${esc(t.helper)}</small></td><td>${t.score}</td></tr>`).join('')}</table>
+ <table><tr><th>Rank</th><th>Team</th><th>${final?'Total time':'Avg. time'}</th></tr>${rows.map(t=>`<tr><td>${t.rank}</td><td>${esc(t.name)}<br><small>${esc(t.guesser)} &amp; ${esc(t.helper)}</small></td><td>${time(final?t.total:t.avg)}</td></tr>`).join('')}</table>
  ${!final&&admin()?btn('Next team →',"transition('next')",'cta'):''}
+ <small class="center">${final?'Lowest total time wins.':'Fastest average first · Unplayed teams are unranked.'} Timeouts count as ${g.seconds}s.</small>
  <details><summary>Game details</summary><p>${g.rounds} ${g.rounds===1?"round":"rounds"} · ${g.seconds}s per turn</p><p>${g.categories.map(c=>esc(c.name)).join(', ')}</p>
- ${rules.scores(g).map(t=>`<p>${esc(t.name)} · ${t.canceled} canceled · ${t.expired} expired</p>`).join('')}
- ${g.log.map(a=>`<p>R${a.round} · ${esc(g.teams[a.team].name)} · ${esc(a.word)} · ${a.result}</p>`).join('')}</details><p class="status">${status()}</p>`)
+ ${rows.map(t=>`<p>${esc(t.name)} · ${t.turns} turns · ${time(t.total)} total · ${t.canceled} canceled · ${t.expired} expired</p>`).join('')}
+ ${g.log.map(a=>`<p>R${a.round} · ${esc(g.teams[a.team].name)} · ${esc(a.word)} · ${a.result} ${a.result==='cancel'?'':time(a.ms)}</p>`).join('')}</details><p class="status">${status()}</p>`)
 }
 function begin(){
  transition('start',Date.now())
@@ -285,8 +290,8 @@ function showTurn(){
  timer=setInterval(tick,60);tick();return
  }
  show(`<header><strong>${esc(g.teams[g.team].name)}</strong><output></output></header>
- <div class="strip"><span>${esc(g.word.toUpperCase())}</span></div>
- <footer>${btn('Cancel',"transition('finish','cancel',Date.now())") }${btn('✓ Correct',"transition('finish','correct',Date.now())",'cta')}</footer>`,'play '+g.theme)
+ <div class="strip"><span>${g.theme==='OG Pinoy Henyo'?segmentWord(g.word):esc(g.word.toUpperCase())}</span></div>
+ <footer>${btn('Cancel',"transition('finish','cancel',Date.now())") }${btn('✓ Correct',"transition('finish','correct',Date.now())",'cta')}</footer>`,'play '+(g.theme==='OG Pinoy Henyo'?'og':g.theme))
  const word=main.querySelector('.strip span')
  const width=word.offsetWidth, track=word.parentElement.clientWidth
  if(width>track){
@@ -329,3 +334,25 @@ setInterval(()=>{
  if(state.change)sync()
 },30000)
 boot()
+
+// Two bars per horizontal, four outer uprights, two center uprights and four diagonals.
+function segmentWord(value){
+ const strokes=['10 5H30','38 5H58','63 10V46','63 54V90','38 95H58','10 95H30','5 54V90','5 10V46',
+ '10 50H30','38 50H58','34 10V45','34 55V90','12 14L29 43','56 14L39 43','39 57L56 86','29 57L12 86']
+ const glyphs={
+ A:'abcdghij',B:'abcdefjkl',C:'abefgh',D:'abcdefkl',E:'abefghij',F:'abghij',G:'abdefghj',
+ H:'cdghij',I:'abefkl',J:'cdefg',K:'ghino',L:'efgh',M:'cdghmn',N:'cdghmo',O:'abcdefgh',
+ P:'abcghij',Q:'abcdefgho',R:'abcghijo',S:'abdefhij',T:'abkl',U:'cdefgh',V:'ghnp',
+ W:'cdghop',X:'mnop',Y:'mnl',Z:'abefnp',
+ 0:'abcdefghnp',1:'cd',2:'abcefgij',3:'abcdefij',4:'cdhij',5:'abdefhij',6:'abdefghij',
+ 7:'abcd',8:'abcdefghij',9:'abcdefhij','-':'ij','/':'np',"'":'k','+':'ijkl'
+ }
+ const text=value.toUpperCase()
+ return Array.from(text,ch=>{
+  const mask=glyphs[ch.normalize('NFD')[0]]
+  if(!mask)return esc(ch)
+  const bars=strokes.map((line,i)=>mask.includes('abcdefghijklmnop'[i])?'M'+line:'').join('')
+  const accent=ch==='Ñ'?'M17 -5Q25 -12 34 -6T51 -7':''
+  return '<svg role="img" aria-label="'+esc(ch)+'" viewBox="0 -12 68 114"><path d="'+bars+accent+'"/></svg>'
+ }).join('')
+}
