@@ -444,22 +444,6 @@ function board(){
 function begin(){
  transition('start',Date.now())
 }
-function wordPieces(text,fits){
- const parts=[]
- let current=''
- for(const token of text.split(/\s+/)){
-  const joined=current?current+' '+token:token
-  if(fits(joined)){current=joined;continue}
-  if(current)parts.push(current)
-  current=''
-  for(const ch of token){
-   if(current&&!fits(current+ch)){parts.push(current);current=''}
-   current+=ch
-  }
- }
- if(current)parts.push(current)
- return parts
-}
 function showTurn(){
  backTarget=()=>{}
  const g=game
@@ -480,25 +464,12 @@ function showTurn(){
  const width=word.offsetWidth, track=word.parentElement.clientWidth
  if(width>track){
   word.parentElement.style.textAlign='left'
-  const format=text=>g.theme==='OG Pinoy Henyo'?segmentWord(text):esc(text)
-  const pieces=wordPieces(g.word.toUpperCase(),text=>{
-   word.innerHTML=format(text)
-   return word.offsetWidth<=track
-  }).map(format)
-  function display(i){
-   if(!word.isConnected)return
-   word.innerHTML=pieces[i]
-   const reveal=Math.max(650,1400*word.offsetWidth/track)
-   const duration=reveal+1800
-   const animation=word.animate([
-    {clipPath:'inset(0 100% 0 0)',transform:'translateX(0)',offset:0},
-    {clipPath:'inset(0)',transform:'translateX(0)',offset:reveal/duration},
-    {clipPath:'inset(0)',transform:'translateX(0)',offset:(reveal+900)/duration},
-    {clipPath:'inset(0)',transform:'translateX('+(track+16)+'px)',offset:1}
-   ],{duration,easing:'linear',fill:'forwards'})
-   animation.onfinish=()=>display((i+1)%pieces.length)
-  }
-  display(0)
+  const gap=16
+  const distance=track+width+2*gap
+  word.animate([
+   {transform:'translateX('+(track+gap)+'px)'},
+   {transform:'translateX(-'+(width+gap)+'px)'}
+  ],{duration:3200*distance/track,easing:'linear',iterations:Infinity})
  }
  const tick=()=>{
  const n=Math.ceil((g.deadline-Date.now())/1000)
