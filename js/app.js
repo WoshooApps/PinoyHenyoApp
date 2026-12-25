@@ -376,7 +376,7 @@ function turnHeading(parent,showPlayers=true){
 function categoryScreen(){
  const g=game
  const available=g.categories.map((c,i)=>rules.available(g,c).length?btn(esc(c.name),`pickCategory(${i})`):'').join('')
- show(turnHeading(()=>teamList(g.round))+'<h2>Choose a category</h2>'+btn('Enter category &amp; word','customEntry()','cta')+(available||'<p>No unused saved words remain.</p>')+btn('Add reserve word','reserve()','sub'),'categories')
+ show(turnHeading(()=>teamList(g.round))+'<h2>Choose a category</h2>'+(available||'<p>No unused saved words remain.</p>')+btn('Add reserve word','reserve()','sub')+btn('Enter category &amp; word','customEntry()','cta'),'categories')
 }
 function customEntry(){
  if(!admin()||!['category','ready'].includes(game.phase))return
