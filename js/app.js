@@ -339,7 +339,7 @@ function teamList(round=rules.currentRound(game)){
  const result=rules.resultFor(g,i,round)
  const label=result?(result.result==='expired'?'Time expired · ':'Played · ')+(result.ms/1000).toFixed(3)+'s':'Waiting'
  return '<section class="panel"><h2>'+esc(t.name)+'</h2><p>Guesser · '+esc(t.guesser)+'<br>Helper · '+esc(t.helper)+'</p><small>'+label+'</small>'+
- (canPlay?btn(result?'Play Again':'Play','chooseTeam('+round+','+i+')',result?'sub':''):'')+'</section>'
+ (canPlay?btn(result?'Play Again':'Play','chooseTeam('+round+','+i+')',result?'replay':''):'')+'</section>'
  }).join('')+
  (canPlay&&complete?btn('Finish game','finishGame()'):'')+
  (canPlay?'<small class="center">'+(waiting?'Random selection includes only teams waiting this round.':'All teams have played. Random selection will offer a replay.')+'</small>'+btn('Choose random team','chooseTeam('+round+')','cta'):''),'picker')

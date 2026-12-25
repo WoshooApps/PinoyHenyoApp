@@ -83,3 +83,5 @@ body.sideways{overflow:hidden}
 .ready.expired header strong:last-child{text-align:right}
 .ready.expired h1{width:100%;font-size:clamp(46px,23dvmin,140px);line-height:1.05}
 .ready.expired p{font-size:clamp(18px,7dvmin,36px);font-weight:800}
+
+.replay{background:var(--ice);color:#061644;border-color:#c5f7ff;font-size:18px;font-weight:900}
