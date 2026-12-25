@@ -409,7 +409,7 @@ function turnHeading(parent,showPlayers=true){
 function categoryScreen(){
  const g=game
  const available=g.categories.map((c,i)=>rules.available(g,c).length?btn(esc(c.name),`pickCategory(${i})`):'').join('')
- show(turnHeading(()=>teamList(g.round))+'<h2>Choose a category</h2>'+(available||'<p>No unused saved words remain.</p>')+btn('Add reserve word','reserve()','sub')+btn('Enter Special Word','customEntry()','cta'),'categories')
+ show(turnHeading(()=>teamList(g.round))+'<h2>Choose a category</h2>'+(available||'<p>No unused saved words remain.</p>')+btn('Enter Special Word','customEntry()','cta'),'categories')
 }
 function customEntry(){
  if(!admin()||!['category','ready'].includes(game.phase))return
@@ -462,14 +462,6 @@ function showResult(){
  <p class="center gold"><span>${esc(t.name)} · </span>${esc(category)}</p><h1>${esc(last.word.toUpperCase())}</h1>
  <p class="center">Elapsed time: ${elapsedTime(last.ms,correct)}</p></div>`+btn('OK','teamList()','cta'),'ready turn-result')
 }
-function reserve(){
- const category=game.categories[game.cat]||game.categories[0]
- const word=prompt('New unused word for '+category.name)?.trim()
- if(!word)return
- if(!rules.available(game,{words:[word]}).length||!unique([...game.categories.flatMap(c=>c.words),word]))return alert('Word already assigned.')
- category.words.push(word);change();categoryScreen()
-}
-
 function gameDetails(g,rows=rules.scores(g)){
  return `<details><summary>Game details</summary><p>${g.rounds} ${g.rounds===1?"round":"rounds"} · ${timeLimit(g.seconds)} per turn</p><p>${g.categories.map(c=>esc(c.name)).join(', ')}</p>
  ${rows.map(t=>`<p>${esc(t.name)} · ${t.turns} turns · ${elapsedTime(t.total)} total · ${t.canceled} canceled · ${t.expired} expired</p>`).join('')}
